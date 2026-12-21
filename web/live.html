@@ -6,25 +6,31 @@
 <meta name="theme-color" content="#04080a">
 <title>VITAL — 心拍ライブ</title>
 <!--
-  Live heart rate, read straight from the band over Bluetooth (Web Bluetooth,
-  standard Heart Rate Service 0x180D / measurement 0x2A37). The band must be
-  broadcasting (HUAWEI: on the band, Settings > HR Data Broadcasts).
-  Nothing leaves the phone: the page has no server part.
-  The sweep strip is a schematic drawn from the heart rate, not an ECG.
+  Four screens, one question each, swiped left and right:
+    今      how is it now      the live heart rate, read straight from the band over Bluetooth
+                               (Web Bluetooth, Heart Rate Service 0x180D / measurement 0x2A37)
+    昨夜    how was the sleep  sleep stages
+    1 日    how was the day    24-hour heart rate
+    1 週間  is it changing     resting heart rate by day
+  Each screen has one main chart and small tiles. Tapping a tile that has a
+  chart makes it the main chart (the one interaction besides swiping).
+  The live heart rate never leaves the phone. The other screens read
+  _data.json (vital_bundle_build.sh). The sweep strip is a schematic drawn
+  from the heart rate, not an ECG.
   URL: ?low=45&high=120 sets the range; ?demo=1 starts the made-up heart rate.
 -->
 <style>
   :root {
     --bg: #04080a; --panel: #0a1216; --line: #14252b; --dim: #5d7a80; --text: #d8f3ec;
-    --ok: #39f08a; --ok-dim: rgba(57, 240, 138, .12); --warn: #ffb020; --bad: #ff4057;
+    --ok: #39f08a; --warn: #ffb020; --bad: #ff4057; --blue: #5aa9ff;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text);
     font-family: "Inter", "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif; }
-  body { display: flex; flex-direction: column; padding: max(12px, env(safe-area-inset-top)) 14px 14px; gap: 10px; }
-
+  body { display: flex; flex-direction: column; padding: max(12px, env(safe-area-inset-top)) 0 10px; gap: 8px; }
   body > * { flex-shrink: 0; }
-  header { display: flex; align-items: center; gap: 10px; }
+
+  header { display: flex; align-items: center; gap: 10px; padding: 0 14px; }
   .logo { font-weight: 800; letter-spacing: .18em; font-size: 15px; }
   .logo b { color: var(--ok); }
   .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
@@ -34,53 +40,85 @@
   .chip.demo { color: var(--warn); } .chip.demo i { background: var(--warn); box-shadow: 0 0 8px var(--warn); animation: blink 1.6s infinite; }
   .chip.stopped { color: #fff; background: #3a2a10; border-color: var(--warn); font-weight: 700; font-size: 13px; padding: 5px 12px; }
   .chip.stopped i { background: var(--warn); border-radius: 2px; }
-  #idle { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-    background: rgba(4, 8, 10, .82); backdrop-filter: blur(2px); border-radius: 16px; z-index: 2; text-align: center; }
-  body.stopped #idle { display: flex; }
-  #idle .big { font-size: clamp(34px, 9vw, 56px); font-weight: 800; letter-spacing: .2em; color: var(--warn);
-    text-shadow: 0 0 18px rgba(255, 176, 32, .45); animation: blink 2s infinite; }
-  #idle .sub { color: var(--text); font-size: 14px; }
-  body.stopped .panel canvas { opacity: .35; }
   #clock { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--dim); font-size: 13px; }
+
+  nav { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 14px; border-bottom: 1px solid var(--line); }
+  nav button { background: none; border: 0; color: var(--dim); font: inherit; font-size: 14px; font-weight: 700;
+    padding: 8px 0 10px; cursor: pointer; position: relative; }
+  nav button.on { color: var(--text); }
+  nav button.on::after { content: ""; position: absolute; left: 25%; right: 25%; bottom: -1px; height: 3px;
+    border-radius: 3px; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+
+  #pages { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  #pages::-webkit-scrollbar { display: none; }
+  .page { flex: 0 0 100%; scroll-snap-align: start; padding: 0 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 
   .hero { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px;
     background: linear-gradient(180deg, #0b161a, var(--panel)); border: 1px solid var(--line);
     border-radius: 16px; padding: 14px 16px 12px; position: relative; overflow: hidden; transition: border-color .3s; }
-  .hero .label { font-size: 12px; letter-spacing: .12em; color: var(--ok); font-weight: 700; }
-  .hero .label span { color: var(--dim); font-weight: 400; letter-spacing: 0; margin-left: 6px; }
+  .label { font-size: 12px; letter-spacing: .12em; color: var(--ok); font-weight: 700; }
+  .label span { color: var(--dim); font-weight: 400; letter-spacing: 0; margin-left: 6px; }
   .reading { display: flex; align-items: baseline; gap: 10px; }
-  #bpm { font-size: clamp(84px, 26vw, 150px); line-height: .9; font-weight: 800; color: var(--ok);
+  .big { font-size: clamp(84px, 26vw, 150px); line-height: .9; font-weight: 800; color: var(--ok);
     font-variant-numeric: tabular-nums; text-shadow: 0 0 24px rgba(57, 240, 138, .35); transition: color .3s, text-shadow .3s; }
+  .big.mid { font-size: clamp(56px, 16vw, 96px); }
   .unit { color: var(--dim); font-size: 16px; }
+  .sub { color: var(--dim); font-size: 13px; margin-top: 4px; }
   #heart { width: 54px; height: 54px; fill: var(--ok); filter: drop-shadow(0 0 10px rgba(57, 240, 138, .6)); transform-origin: center; }
   #heart.beat { animation: thump .32s ease-out; }
   .stats { display: grid; grid-template-columns: repeat(3, auto); gap: 2px 18px; text-align: right; }
   .stats dt { font-size: 11px; color: var(--dim); } .stats dd { margin: 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .hero.alarm { border-color: var(--bad); animation: alarm 1s infinite; }
-  .hero.alarm #bpm { color: var(--bad); text-shadow: 0 0 28px rgba(255, 64, 87, .55); }
+  .hero.alarm .big { color: var(--bad); text-shadow: 0 0 28px rgba(255, 64, 87, .55); }
   .hero.alarm .label { color: var(--bad); }
   .hero.alarm #heart { fill: var(--bad); filter: drop-shadow(0 0 10px rgba(255, 64, 87, .7)); }
+  #idle { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    background: rgba(4, 8, 10, .82); backdrop-filter: blur(2px); border-radius: 16px; z-index: 2; text-align: center; }
+  body.stopped #idle { display: flex; }
+  #idle .word { font-size: clamp(34px, 9vw, 56px); font-weight: 800; letter-spacing: .2em; color: var(--warn);
+    text-shadow: 0 0 18px rgba(255, 176, 32, .45); animation: blink 2s infinite; }
+  #idle .hint { color: var(--text); font-size: 14px; }
+  body.stopped #p-now .panel canvas { opacity: .35; }
 
   #alert { display: none; align-items: center; gap: 10px; background: rgba(255, 64, 87, .14); border: 1px solid var(--bad);
     color: #ffd5db; border-radius: 12px; padding: 10px 14px; font-weight: 700; }
   #alert.on { display: flex; }
   #alert b { color: var(--bad); font-size: 20px; }
 
-  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px 10px 6px; position: relative; }
-  .panel h2 { margin: 0 4px 6px; font-size: 11px; letter-spacing: .12em; color: var(--dim); font-weight: 600; display: flex; justify-content: space-between; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px 10px 6px; }
+  .panel h2 { margin: 0 4px 6px; font-size: 11px; letter-spacing: .1em; color: var(--dim); font-weight: 600;
+    display: flex; justify-content: space-between; gap: 8px; }
+  .panel h2 .title { color: var(--text); }
   canvas { width: 100%; display: block; }
-  #trend { height: clamp(180px, 34vh, 320px); }
-  #sweep { height: 86px; }
+  canvas.main { height: clamp(190px, 34vh, 320px); }
+  #sweep { height: 80px; }
   .schematic { font-size: 10px; color: var(--dim); letter-spacing: 0; font-weight: 400; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--dim); margin: 4px 4px 2px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 
-  .controls { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-top: auto; }
-  button { font: inherit; font-size: 15px; font-weight: 700; border-radius: 12px; padding: 14px 12px; cursor: pointer;
-    border: 1px solid var(--line); background: var(--panel); color: var(--text); transition: transform .08s, background .2s; }
-  button:active { transform: scale(.97); }
-  button.primary { background: var(--ok); color: #03140b; border-color: var(--ok); box-shadow: 0 0 18px rgba(57, 240, 138, .25); }
-  button.ghost { color: var(--dim); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; text-align: left;
+    color: var(--text); font: inherit; position: relative; }
+  .tile .k { font-size: 11px; color: var(--dim); } .tile .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .tile .v small { font-size: 12px; color: var(--dim); font-weight: 400; margin-left: 2px; }
+  .tile .w { font-size: 10px; color: var(--dim); margin-top: 1px; }
+  button.tile { cursor: pointer; transition: transform .08s, border-color .2s; }
+  button.tile::after { content: "↗"; position: absolute; top: 7px; right: 9px; font-size: 11px; color: var(--dim); }
+  button.tile:active { transform: scale(.97); }
+  button.tile.on { border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok), 0 0 14px rgba(57, 240, 138, .18); }
+  button.tile.on::after { content: "●"; color: var(--ok); }
+  .tile.bad .v { color: var(--bad); }
+
+  .controls { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
+  .controls button { font: inherit; font-size: 15px; font-weight: 700; border-radius: 12px; padding: 14px 12px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text); transition: transform .08s; }
+  .controls button:active { transform: scale(.97); }
+  .controls .primary { background: var(--ok); color: #03140b; border-color: var(--ok); box-shadow: 0 0 18px rgba(57, 240, 138, .25); }
+  .controls .ghost { color: var(--dim); }
   #status { font-size: 12px; color: var(--dim); min-height: 1.3em; text-align: center; }
-  footer { font-size: 11px; color: #3e555a; text-align: center; }
+  .source { font-size: 11px; color: var(--dim); text-align: center; }
+  .source b { color: var(--warn); font-weight: 600; }
+  footer { font-size: 11px; color: #3e555a; text-align: center; padding: 0 14px; }
 
   @keyframes thump { 0% { transform: scale(1); } 30% { transform: scale(1.28); } 100% { transform: scale(1); } }
   @keyframes blink { 50% { opacity: .35; } }
@@ -93,42 +131,72 @@
   <div id="chip" class="chip stopped"><i></i><span>停止中</span></div>
   <div id="clock">--:--:--</div>
 </header>
+<nav id="tabs">
+  <button data-i="0" class="on">今</button><button data-i="1">昨夜</button><button data-i="2">1 日</button><button data-i="3">1 週間</button>
+</nav>
 
-<section id="hero" class="hero">
-  <div id="idle"><div class="big">停止中</div><div class="sub">「バンドにつなぐ」か「デモ」を押してください</div></div>
-  <div>
-    <div class="label">HR<span>心拍数</span></div>
-    <div class="reading">
-      <span id="bpm">--</span><span class="unit">bpm</span>
-      <svg id="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.8-9.1C.6 8.6 2.4 4.5 6.3 4.5c2.2 0 3.6 1.2 4.4 2.5h.6c.8-1.3 2.2-2.5 4.4-2.5 3.9 0 5.7 4.1 4.1 7.4C19.5 16.4 12 21 12 21z"/></svg>
+<main id="pages">
+  <section class="page" id="p-now">
+    <div id="hero" class="hero">
+      <div id="idle"><div class="word">停止中</div><div class="hint">「バンドにつなぐ」か「デモ」を押してください</div></div>
+      <div>
+        <div class="label">HR<span>心拍数</span></div>
+        <div class="reading">
+          <span id="bpm" class="big">--</span><span class="unit">bpm</span>
+          <svg id="heart" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.8-9.1C.6 8.6 2.4 4.5 6.3 4.5c2.2 0 3.6 1.2 4.4 2.5h.6c.8-1.3 2.2-2.5 4.4-2.5 3.9 0 5.7 4.1 4.1 7.4C19.5 16.4 12 21 12 21z"/></svg>
+        </div>
+      </div>
+      <dl class="stats">
+        <div><dt>最低</dt><dd id="min">--</dd></div>
+        <div><dt>平均</dt><dd id="avg">--</dd></div>
+        <div><dt>最高</dt><dd id="max">--</dd></div>
+      </dl>
     </div>
-  </div>
-  <dl class="stats">
-    <div><dt>最低</dt><dd id="min">--</dd></div>
-    <div><dt>平均</dt><dd id="avg">--</dd></div>
-    <div><dt>最高</dt><dd id="max">--</dd></div>
-  </dl>
-</section>
+    <div id="alert"><b>⚠</b><span id="alertText"></span></div>
+    <div class="panel"><h2><span class="title" data-title="now"></span><span data-note="now"></span></h2><canvas class="main" data-main="now"></canvas></div>
+    <div class="tiles" data-tiles="now"></div>
+    <div class="panel"><h2><span>拍動</span><span class="schematic">心拍数から描いた模式図（心電図ではありません）</span></h2><canvas id="sweep"></canvas></div>
+    <div class="controls">
+      <button id="connect" class="primary">バンドにつなぐ</button>
+      <button id="demo">デモ</button>
+      <button id="stop" class="ghost">止める</button>
+    </div>
+    <div id="status">「バンドにつなぐ」か「デモ」を押してください。</div>
+  </section>
 
-<div id="alert"><b>⚠</b><span id="alertText"></span></div>
+  <section class="page" id="p-night">
+    <div class="hero"><div>
+      <div class="label">SLEEP<span>昨夜の睡眠</span></div>
+      <div class="reading"><span class="big mid" id="n-score">--</span><span class="unit">点</span></div>
+      <div class="sub" id="n-sub"></div>
+    </div></div>
+    <div class="panel"><h2><span class="title" data-title="night"></span><span data-note="night"></span></h2><canvas class="main" data-main="night"></canvas><div class="legend" data-legend="night"></div></div>
+    <div class="tiles" data-tiles="night"></div>
+  </section>
 
-<section class="panel">
-  <h2><span>推移（直近 2 分）</span><span id="rangeLabel"></span></h2>
-  <canvas id="trend"></canvas>
-</section>
+  <section class="page" id="p-day">
+    <div class="hero"><div>
+      <div class="label">DAY<span>この 24 時間</span></div>
+      <div class="reading"><span class="big mid" id="d-steps">--</span><span class="unit">歩</span></div>
+      <div class="sub" id="d-sub"></div>
+    </div></div>
+    <div class="panel"><h2><span class="title" data-title="day"></span><span data-note="day"></span></h2><canvas class="main" data-main="day"></canvas><div class="legend" data-legend="day"></div></div>
+    <div class="tiles" data-tiles="day"></div>
+  </section>
 
-<section class="panel">
-  <h2><span>拍動</span><span class="schematic">心拍数から描いた模式図（心電図ではありません）</span></h2>
-  <canvas id="sweep"></canvas>
-</section>
+  <section class="page" id="p-week">
+    <div class="hero"><div>
+      <div class="label">WEEK<span>この 7 日</span></div>
+      <div class="reading"><span class="big mid" id="w-rest">--</span><span class="unit">bpm</span></div>
+      <div class="sub" id="w-sub"></div>
+    </div></div>
+    <div class="panel"><h2><span class="title" data-title="week"></span><span data-note="week"></span></h2><canvas class="main" data-main="week"></canvas><div class="legend" data-legend="week"></div></div>
+    <div class="tiles" data-tiles="week"></div>
+  </section>
+</main>
 
-<div class="controls">
-  <button id="connect" class="primary">バンドにつなぐ</button>
-  <button id="demo">デモ</button>
-  <button id="stop" class="ghost">止める</button>
-</div>
-<div id="status">「バンドにつなぐ」か「デモ」を押してください。</div>
-<footer>データはこのスマホの中だけで扱います · 医療機器ではありません</footer>
+<div class="source" id="source"></div>
+<footer>ライブの心拍はこのスマホの中だけで扱います · 医療機器ではありません</footer>
 
 <script>
 "use strict";
@@ -137,20 +205,27 @@ const LOW = Number(q.get("low") || 45), HIGH = Number(q.get("high") || 120);
 const WINDOW_SEC = 120, ALERT_SEC = 10, GAP_MS = 3000;
 const $ = id => document.getElementById(id);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const C = { ok: css("--ok"), bad: css("--bad"), dim: css("--dim"), line: css("--line") };
-$("rangeLabel").textContent = `正常の帯 ${LOW}–${HIGH} bpm`;
+const C = { ok: css("--ok"), bad: css("--bad"), dim: css("--dim"), line: css("--line"), text: css("--text") };
+const STAGE = { awake: { name: "覚醒", color: "#ffb020", level: 0 }, rem: { name: "レム", color: "#5aa9ff", level: 1 },
+                light: { name: "浅い", color: "#39c0c0", level: 2 }, deep: { name: "深い", color: "#3f6df0", level: 3 } };
+const hm = t => new Date(t).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", hour12: false });
+const md = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
+const dur = m => m == null ? "--" : `${Math.floor(m / 60)}時間${String(m % 60).padStart(2, "0")}分`;
+const num = v => v == null ? "--" : Number(v).toLocaleString("ja-JP");
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `${m} 分前` : `${hm(t)} 時点`; };
+const avg = vs => { const a = vs.filter(v => v != null); return a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null; };
+let B = null;                               // the bundle (_data.json), null until loaded
 
-const samples = [];           // [{t: ms, v: bpm}]
+/* ---------- live heart rate ---------- */
+const samples = [];
 let outSince = null, device = null, demoTimer = null, lastBeat = 0, currentBpm = 0;
 
 function setMode(mode, text) {
-  const chip = $("chip");
-  chip.className = "chip " + (mode || "stopped");
+  $("chip").className = "chip " + (mode || "stopped");
+  $("chip").querySelector("span").textContent = { live: "ライブ", demo: "デモ" }[mode] || "停止中";
   document.body.classList.toggle("stopped", !mode);
-  chip.querySelector("span").textContent = { live: "ライブ", demo: "デモ" }[mode] || "停止中";
   $("status").textContent = text;
 }
-
 setInterval(() => { $("clock").textContent = new Date().toLocaleTimeString("ja-JP", { hour12: false }); }, 500);
 
 function add(v) {
@@ -160,8 +235,7 @@ function add(v) {
   currentBpm = v;
   $("bpm").textContent = v;
   const vs = samples.map(s => s.v);
-  $("min").textContent = Math.min(...vs);
-  $("max").textContent = Math.max(...vs);
+  $("min").textContent = Math.min(...vs); $("max").textContent = Math.max(...vs);
   $("avg").textContent = Math.round(vs.reduce((a, b) => a + b, 0) / vs.length);
   const out = v < LOW || v > HIGH;
   outSince = out ? (outSince ?? t) : null;
@@ -174,82 +248,268 @@ function add(v) {
   }
 }
 
+/* ---------- drawing ---------- */
 function fit(c) {
   const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
   if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
   const g = c.getContext("2d");
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
   return [g, w, h];
 }
+const niceStep = s => [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000].find(n => n >= s) || 10000;
+const fmtTick = v => v >= 1000 ? `${v / 1000}k` : Number.isInteger(v) ? v : v.toFixed(1);
 
-function drawTrend(now) {
-  const [g, w, h] = fit($("trend"));
-  g.clearRect(0, 0, w, h);
-  const lo = 30, hi = 170, left = 30, bottom = 16, ph = h - bottom;
-  const x = t => left + (w - left - 6) * (1 - (now - t) / (WINDOW_SEC * 1000));
-  const y = v => 4 + (ph - 8) * (hi - v) / (hi - lo);
-  g.fillStyle = "rgba(57, 240, 138, .07)";
-  g.fillRect(left, y(HIGH), w - left, y(LOW) - y(HIGH));
-  g.strokeStyle = "rgba(57, 240, 138, .25)"; g.setLineDash([4, 4]); g.lineWidth = 1;
-  for (const v of [LOW, HIGH]) { g.beginPath(); g.moveTo(left, y(v)); g.lineTo(w, y(v)); g.stroke(); }
-  g.setLineDash([]);
-  g.font = "10px system-ui"; g.fillStyle = C.dim; g.strokeStyle = C.line;
-  for (let v = 40; v <= 160; v += 20) { g.beginPath(); g.moveTo(left, y(v)); g.lineTo(w, y(v)); g.stroke(); g.fillText(v, 4, y(v) + 3); }
-  for (let s = 0; s <= WINDOW_SEC; s += 30) { const label = s ? `-${s}s` : "今"; g.fillText(label, Math.min(x(now - s * 1000) - 8, w - 18), h - 3); }
-  // Segments, broken at gaps; area under the line, then the line, red where outside the range.
+// Axes shared by line and bar charts: returns x(), y() and the plot height.
+function axes(g, w, h, spec, lo, hi) {
+  const left = 34, bottom = 16, ph = h - bottom;
+  const x = t => left + (w - left - 8) * (t - spec.start) / (spec.end - spec.start);
+  const y = v => 6 + (ph - 12) * (hi - v) / (hi - lo);
+  g.font = "10px system-ui"; g.fillStyle = C.dim; g.strokeStyle = C.line; g.lineWidth = 1;
+  const step = niceStep((hi - lo) / 4);
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+    g.beginPath(); g.moveTo(left, y(v)); g.lineTo(w, y(v)); g.stroke(); g.fillText(fmtTick(v), 2, y(v) + 3);
+  }
+  for (const [t, label] of spec.xticks()) g.fillText(label, Math.max(left, Math.min(x(t) - 12, w - 30)), h - 3);
+  if (spec.band) {
+    const [a, b] = spec.band;
+    g.fillStyle = "rgba(57, 240, 138, .07)"; g.fillRect(left, y(b), w - left, y(a) - y(b));
+    g.strokeStyle = "rgba(57, 240, 138, .25)"; g.setLineDash([4, 4]);
+    for (const v of spec.band) { g.beginPath(); g.moveTo(left, y(v)); g.lineTo(w, y(v)); g.stroke(); }
+    g.setLineDash([]);
+  }
+  return { x, y, ph };
+}
+
+// A glowing line with the area under it, broken where points are more than `gap` apart.
+function glowLine(g, pts, x, y, ph, isBad, gap) {
   const segs = [];
-  samples.forEach((p, i) => { if (!i || p.t - samples[i - 1].t > GAP_MS) segs.push([]); segs[segs.length - 1].push(p); });
+  pts.forEach((p, i) => { if (!i || p[0] - pts[i - 1][0] > gap) segs.push([]); segs[segs.length - 1].push(p); });
   for (const s of segs) {
-    if (s.length < 2) continue;
+    if (s.length < 2) {
+      g.fillStyle = isBad(s[0][1]) ? C.bad : C.ok; g.beginPath(); g.arc(x(s[0][0]), y(s[0][1]), 2.5, 0, 7); g.fill();
+      continue;
+    }
     const grad = g.createLinearGradient(0, 0, 0, ph);
-    grad.addColorStop(0, "rgba(57, 240, 138, .28)"); grad.addColorStop(1, "rgba(57, 240, 138, 0)");
-    g.beginPath(); g.moveTo(x(s[0].t), ph);
-    s.forEach(p => g.lineTo(x(p.t), y(p.v)));
-    g.lineTo(x(s[s.length - 1].t), ph); g.closePath(); g.fillStyle = grad; g.fill();
+    grad.addColorStop(0, "rgba(57, 240, 138, .26)"); grad.addColorStop(1, "rgba(57, 240, 138, 0)");
+    g.beginPath(); g.moveTo(x(s[0][0]), ph); s.forEach(p => g.lineTo(x(p[0]), y(p[1]))); g.lineTo(x(s[s.length - 1][0]), ph);
+    g.closePath(); g.fillStyle = grad; g.fill();
     g.lineWidth = 2.5; g.lineJoin = "round"; g.shadowBlur = 10;
     for (let i = 1; i < s.length; i++) {
-      const bad = s[i].v < LOW || s[i].v > HIGH || s[i - 1].v < LOW || s[i - 1].v > HIGH;
-      g.strokeStyle = bad ? C.bad : C.ok; g.shadowColor = g.strokeStyle;
-      g.beginPath(); g.moveTo(x(s[i - 1].t), y(s[i - 1].v)); g.lineTo(x(s[i].t), y(s[i].v)); g.stroke();
+      g.strokeStyle = isBad(s[i][1]) || isBad(s[i - 1][1]) ? C.bad : C.ok; g.shadowColor = g.strokeStyle;
+      g.beginPath(); g.moveTo(x(s[i - 1][0]), y(s[i - 1][1])); g.lineTo(x(s[i][0]), y(s[i][1])); g.stroke();
     }
     g.shadowBlur = 0;
   }
-  const last = samples[samples.length - 1];
-  if (last && now - last.t < GAP_MS) {
-    const out = last.v < LOW || last.v > HIGH, r = 4 + 2 * Math.sin(now / 160);
-    g.fillStyle = out ? C.bad : C.ok; g.shadowColor = g.fillStyle; g.shadowBlur = 16;
-    g.beginPath(); g.arc(x(last.t), y(last.v), r, 0, 7); g.fill(); g.shadowBlur = 0;
-  }
+}
+function empty(g, w, h) { g.fillStyle = C.dim; g.font = "13px system-ui"; g.textAlign = "center"; g.fillText("まだ記録がありません", w / 2, h / 2); g.textAlign = "left"; }
+
+const RENDER = {
+  live(g, w, h) {
+    const now = Date.now();
+    const spec = { start: now - WINDOW_SEC * 1000, end: now, band: [LOW, HIGH],
+                   xticks: () => [0, 30, 60, 90, 120].map(s => [now - s * 1000, s ? `-${s}s` : "今"]) };
+    const a = axes(g, w, h, spec, 30, 170);
+    glowLine(g, samples.map(s => [s.t, s.v]), a.x, a.y, a.ph, v => v < LOW || v > HIGH, GAP_MS);
+    const last = samples[samples.length - 1];
+    if (last && now - last.t < GAP_MS) {
+      g.fillStyle = last.v < LOW || last.v > HIGH ? C.bad : C.ok; g.shadowColor = g.fillStyle; g.shadowBlur = 16;
+      g.beginPath(); g.arc(a.x(last.t), a.y(last.v), 4 + 2 * Math.sin(now / 160), 0, 7); g.fill(); g.shadowBlur = 0;
+    }
+  },
+  line(g, w, h, m) {
+    const vs = m.data.map(p => p[1]);
+    if (!vs.length) return empty(g, w, h);
+    let lo = Math.min(...vs, ...(m.band || [])), hi = Math.max(...vs, ...(m.band || []));
+    const pad = Math.max((hi - lo) * .15, m.pad || 1); lo -= pad; hi += pad;
+    const a = axes(g, w, h, m, lo, hi);
+    glowLine(g, m.data, a.x, a.y, a.ph, v => !!m.band && (v < m.band[0] || v > m.band[1]), m.gap || Infinity);
+  },
+  bars(g, w, h, m) {
+    const vs = m.data.map(p => p[1]).filter(v => v != null);
+    if (!vs.length) return empty(g, w, h);
+    const a = axes(g, w, h, m, 0, Math.max(...vs) * 1.15);
+    const bw = Math.max(2, (a.x(m.start + m.step) - a.x(m.start)) * .7);
+    for (const [t, v] of m.data) {
+      if (v == null) continue;
+      const cx = a.x(t + m.step / 2);
+      const grad = g.createLinearGradient(0, a.y(v), 0, a.ph);
+      grad.addColorStop(0, C.ok); grad.addColorStop(1, "rgba(57, 240, 138, .15)");
+      g.fillStyle = grad; g.shadowColor = C.ok; g.shadowBlur = 6;
+      g.fillRect(cx - bw / 2, a.y(v), bw, a.ph - a.y(v)); g.shadowBlur = 0;
+      if (m.labels) {
+        g.fillStyle = C.text; g.font = "11px system-ui"; g.textAlign = "center";
+        g.fillText(m.labels(v), cx, a.y(v) - 4); g.textAlign = "left";
+      }
+    }
+  },
+  stages(g, w, h, m) {
+    if (!m.data.length) return empty(g, w, h);
+    const left = 34, bottom = 16, rowH = (h - bottom - 8) / 4;
+    const x = t => left + (w - left - 8) * (t - m.start) / (m.end - m.start);
+    g.font = "11px system-ui";
+    for (const s of Object.values(STAGE)) {
+      g.fillStyle = C.dim; g.fillText(s.name, 2, 4 + rowH * (s.level + .5) + 4);
+      g.strokeStyle = C.line; g.beginPath(); g.moveTo(left, 4 + rowH * (s.level + 1)); g.lineTo(w, 4 + rowH * (s.level + 1)); g.stroke();
+    }
+    let prev = null;
+    for (const [t0, t1, name] of m.data) {
+      const s = STAGE[name]; if (!s) continue;
+      if (prev) { g.strokeStyle = "rgba(216, 243, 236, .25)"; g.beginPath(); g.moveTo(x(t0), 4 + rowH * (prev.level + .5)); g.lineTo(x(t0), 4 + rowH * (s.level + .5)); g.stroke(); }
+      g.fillStyle = s.color; g.shadowColor = s.color; g.shadowBlur = 8;
+      g.fillRect(x(t0), 4 + rowH * s.level + 3, Math.max(1, x(t1) - x(t0)), rowH - 6); g.shadowBlur = 0;
+      prev = s;
+    }
+    g.fillStyle = C.dim;
+    for (const [t, label] of m.xticks()) g.fillText(label, Math.max(left, Math.min(x(t) - 12, w - 30)), h - 3);
+  },
+};
+
+function hourTicks(start, end, every) {
+  const out = [], d = new Date(start); d.setMinutes(0, 0, 0);
+  for (let t = d.getTime(); t <= end; t += 3600000) if (t >= start && new Date(t).getHours() % every === 0) out.push([t, hm(t)]);
+  return out;
 }
 
-// Sweep strip: a schematic beat shape (P, QRS, T) placed at each beat, swept left to right like a monitor.
+/* ---------- metrics: what each tile shows and, if it has one, its chart ---------- */
+function metrics() {
+  const n = B && B.night, d = B && B.day, wk = (B && B.week) || [], nw = (B && B.now) || {};
+  const dayX = d ? { start: d.start, end: d.end, xticks: () => hourTicks(d.start, d.end, 6) } : null;
+  const nightX = n ? { start: n.start, end: n.end, xticks: () => hourTicks(n.start, n.end, 2) } : null;
+  const weekX = wk.length ? { start: wk[0].t, end: wk[wk.length - 1].t + 86400000, step: 86400000, xticks: () => wk.map(x => [x.t + 43200000, md(x.t)]) } : null;
+  const W = k => wk.map(x => [x.t, x[k]]);
+  const mean = ps => ps.length ? Math.round(ps.reduce((a, p) => a + p[1], 0) / ps.length) : "--";
+  const span = (ps, f) => ps.length ? `${f(Math.min(...ps.map(p => p[1])))}–${f(Math.max(...ps.map(p => p[1])))}` : "--";
+  return {
+    now: [
+      { key: "hr", label: "心拍（ライブ）", value: () => currentBpm || "--", unit: "bpm", chart: { kind: "live" }, note: `帯 ${LOW}–${HIGH} bpm` },
+      { key: "spo2", label: "SpO2", value: () => nw.spo2 ? nw.spo2.v : "--", unit: "%", when: nw.spo2 && ago(nw.spo2.t),
+        chart: d && { kind: "line", data: d.spo2, band: [94, 100], ...dayX, gap: 7200000 }, note: "直近 24 時間" },
+      { key: "stress", label: "ストレス", value: () => nw.stress ? nw.stress.v : "--", unit: "", when: nw.stress && ago(nw.stress.t),
+        chart: d && { kind: "line", data: d.stress, ...dayX, gap: 7200000, pad: 5 }, note: "直近 24 時間（1〜99）" },
+      { key: "temp", label: "皮膚温", value: () => nw.temp ? nw.temp.v.toFixed(1) : "--", unit: "℃", when: nw.temp && ago(nw.temp.t),
+        chart: d && { kind: "line", data: d.temp, ...dayX, gap: 7200000, pad: .3 }, note: "直近 24 時間（体温ではありません）" },
+    ],
+    night: n ? [
+      { key: "stages", label: "睡眠の段階", value: () => dur(Math.round((n.end - n.start) / 60000)), unit: "",
+        chart: { kind: "stages", data: n.stages, ...nightX }, note: `${hm(n.start)} → ${hm(n.end)}`,
+        legend: Object.entries(STAGE).map(([k, s]) => [s.color, `${s.name} ${dur(n.minutes[k] || 0)}`]) },
+      { key: "spo2", label: "SpO2 最低", value: () => Math.round(n.spo2[0]), unit: "%", bad: n.spo2[0] < 92,
+        chart: { kind: "line", data: n.spo2_series, band: [92, 100], ...nightX, gap: 900000 }, note: "夜間の血中酸素（92% 未満を赤）" },
+      { key: "hr", label: "夜間の心拍", value: () => `${n.hr[0]}–${n.hr[1]}`, unit: "bpm",
+        chart: { kind: "line", data: n.hr_series, ...nightX, gap: 900000, pad: 3 }, note: "5 分平均" },
+      { key: "breath", label: "呼吸数", value: () => `${Math.round(n.breath[0])}–${Math.round(n.breath[1])}`, unit: "回/分" },
+      { key: "hrv", label: "HRV", value: () => n.hrv, unit: "ms" },
+      { key: "wake", label: "目覚め", value: () => n.wake_count, unit: "回" },
+      { key: "turn", label: "寝返り", value: () => n.turn_over, unit: "回" },
+      { key: "snore", label: "いびき", value: () => n.snore, unit: "回" },
+    ] : [],
+    day: d ? [
+      { key: "hr", label: "心拍", value: () => d.resting_hr ?? "--", unit: "bpm 安静時",
+        chart: { kind: "line", data: d.hr, band: [LOW, HIGH], ...dayX, gap: 900000 }, note: "5 分平均" },
+      { key: "steps", label: "歩数", value: () => num(d.steps_total), unit: "歩",
+        chart: { kind: "bars", data: d.steps, ...dayX, step: 3600000 }, note: "1 時間ごと" },
+      { key: "stress", label: "ストレス 平均", value: () => mean(d.stress), unit: "",
+        chart: { kind: "line", data: d.stress, ...dayX, gap: 7200000, pad: 5 }, note: "1〜99" },
+      { key: "temp", label: "皮膚温", value: () => span(d.temp, v => v.toFixed(1)), unit: "℃",
+        chart: { kind: "line", data: d.temp, ...dayX, gap: 7200000, pad: .3 }, note: "体温ではありません" },
+      { key: "spo2", label: "SpO2", value: () => span(d.spo2, v => v), unit: "%",
+        chart: { kind: "line", data: d.spo2, band: [94, 100], ...dayX, gap: 7200000 }, note: "測った時だけ" },
+      { key: "kcal", label: "活動カロリー", value: () => num(d.calories), unit: "kcal" },
+    ] : [],
+    week: weekX ? [
+      { key: "rest", label: "安静時心拍", value: () => avg(wk.map(x => x.resting_hr)) ?? "--", unit: "bpm 平均",
+        chart: { kind: "line", data: W("resting_hr").filter(p => p[1] != null).map(p => [p[0] + 43200000, p[1]]), ...weekX, pad: 2 }, note: "日ごと" },
+      { key: "score", label: "睡眠スコア", value: () => avg(wk.map(x => x.sleep_score)) ?? "--", unit: "点 平均",
+        chart: { kind: "bars", data: W("sleep_score"), ...weekX, labels: v => v }, note: "朝ごと" },
+      { key: "sleep", label: "睡眠時間", value: () => dur(avg(wk.map(x => x.sleep_minutes))), unit: "平均",
+        chart: { kind: "bars", data: W("sleep_minutes").map(p => [p[0], p[1] == null ? null : Math.round(p[1] / 6) / 10]), ...weekX, labels: v => v.toFixed(1) }, note: "時間" },
+      { key: "steps", label: "歩数", value: () => num(avg(wk.map(x => x.steps))), unit: "歩 平均",
+        chart: { kind: "bars", data: W("steps"), ...weekX }, note: "日ごと（今日は途中まで）" },
+    ] : [],
+  };
+}
+
+/* ---------- screens: one main chart, tiles that promote ---------- */
+const PAGES = ["now", "night", "day", "week"];
+const selected = { now: "hr", night: "stages", day: "hr", week: "rest" };
+let M = metrics();
+
+function current(page) { return M[page].find(m => m.key === selected[page]) || M[page][0]; }
+const isLive = () => current("now").chart.kind === "live";
+
+function renderTiles(page) {
+  const box = document.querySelector(`[data-tiles="${page}"]`);
+  box.innerHTML = "";
+  for (const m of M[page]) {
+    const el = document.createElement(m.chart ? "button" : "div");
+    el.className = "tile" + (m.chart && selected[page] === m.key ? " on" : "") + (m.bad ? " bad" : "");
+    el.innerHTML = `<div class="k">${m.label}</div><div class="v"><span data-v="${page}:${m.key}"></span><small>${m.unit}</small></div>` + (m.when ? `<div class="w">${m.when}</div>` : "");
+    if (m.chart) el.onclick = () => { selected[page] = m.key; renderTiles(page); drawMain(page); };
+    box.appendChild(el);
+  }
+  updateValues(page);
+}
+function updateValues(page) {
+  for (const m of M[page]) { const el = document.querySelector(`[data-v="${page}:${m.key}"]`); if (el) el.textContent = m.value() ?? "--"; }
+}
+function drawMain(page) {
+  const m = current(page), c = document.querySelector(`[data-main="${page}"]`);
+  document.querySelector(`[data-title="${page}"]`).textContent = m ? m.label : "";
+  document.querySelector(`[data-note="${page}"]`).textContent = m ? (m.note || "") : "";
+  const lg = document.querySelector(`[data-legend="${page}"]`);
+  if (lg) lg.innerHTML = m && m.legend ? m.legend.map(([col, txt]) => `<span><i style="background:${col}"></i>${txt}</span>`).join("") : "";
+  const [g, w, h] = fit(c);
+  if (!m) return empty(g, w, h);
+  RENDER[m.chart.kind](g, w, h, m.chart);
+}
+
+function fillHeroes() {
+  const n = B && B.night, d = B && B.day, wk = (B && B.week) || [];
+  $("n-score").textContent = n ? n.score : "--";
+  $("n-sub").textContent = n ? `${dur(Math.round((n.end - n.start) / 60000))}（${hm(n.start)} → ${hm(n.end)}） · SpO2 最低 ${Math.round(n.spo2[0])}%` : "記録がありません";
+  $("d-steps").textContent = d ? num(d.steps_total) : "--";
+  $("d-sub").textContent = d ? `安静時心拍 ${d.resting_hr ?? "--"} bpm · 活動 ${num(d.calories)} kcal` : "記録がありません";
+  $("w-rest").textContent = avg(wk.map(x => x.resting_hr)) ?? "--";
+  $("w-sub").textContent = wk.length ? `安静時心拍の平均 · 睡眠 平均 ${dur(avg(wk.map(x => x.sleep_minutes)))} · 歩数 平均 ${num(avg(wk.map(x => x.steps)))}` : "記録がありません";
+  $("source").innerHTML = B ? `記録: ${B.device && /fake/i.test(B.device) ? "<b>架空のデータ</b>（デモ）" : (B.device || "")} · ${new Date(B.data_until).toLocaleString("ja-JP")} まで` : "";
+}
+function renderAll() {
+  M = metrics(); fillHeroes();
+  PAGES.forEach(p => { renderTiles(p); if (p !== "now" || !isLive()) drawMain(p); });
+}
+
+/* ---------- tabs and swipe ---------- */
+const pages = $("pages"), tabs = [...document.querySelectorAll("#tabs button")];
+tabs.forEach(b => b.onclick = () => pages.scrollTo({ left: pages.clientWidth * Number(b.dataset.i), behavior: "smooth" }));
+pages.addEventListener("scroll", () => {
+  const i = Math.round(pages.scrollLeft / pages.clientWidth);
+  tabs.forEach((b, j) => b.classList.toggle("on", i === j));
+}, { passive: true });
+window.addEventListener("resize", () => PAGES.forEach(p => { if (p !== "now" || !isLive()) drawMain(p); }));
+
+/* ---------- sweep strip (schematic, not an ECG) ---------- */
 const SWEEP_MS = 4000, beats = [];
-function beatShape(u) {               // u: 0..1 within one beat-length window
+function beatShape(u) {
   const bump = (c, wdt, a) => a * Math.exp(-((u - c) ** 2) / (2 * wdt * wdt));
   return bump(.12, .025, .12) - bump(.22, .008, .15) + bump(.25, .01, 1) - bump(.28, .01, .3) + bump(.48, .05, .25);
 }
 function drawSweep(now) {
   const [g, w, h] = fit($("sweep"));
-  g.clearRect(0, 0, w, h);
   g.strokeStyle = C.line; g.lineWidth = 1;
   for (let gx = 0; gx < w; gx += 20) { g.beginPath(); g.moveTo(gx, 0); g.lineTo(gx, h); g.stroke(); }
   for (let gy = 0; gy < h; gy += 20) { g.beginPath(); g.moveTo(0, gy); g.lineTo(w, gy); g.stroke(); }
   if (!beats.length) return;
   const head = (now % SWEEP_MS) / SWEEP_MS * w, base = h * .68, amp = h * .55;
-  const alarm = $("hero").classList.contains("alarm");
   g.lineWidth = 2; g.lineJoin = "round";
-  g.strokeStyle = alarm ? C.bad : C.ok; g.shadowColor = g.strokeStyle; g.shadowBlur = 8;
+  g.strokeStyle = $("hero").classList.contains("alarm") ? C.bad : C.ok; g.shadowColor = g.strokeStyle; g.shadowBlur = 8;
   g.beginPath();
   let pen = false;
   for (let px = 0; px <= w; px += 1) {
     if (px > head && px < head + 14) { pen = false; continue; }      // the blank just ahead of the sweep head
-    const age = px <= head ? head - px : head + w - px;
-    const t = now - age / w * SWEEP_MS;
+    const age = px <= head ? head - px : head + w - px, t = now - age / w * SWEEP_MS;
     let v = 0;
-    for (let i = beats.length - 1; i >= 0; i--) {
-      const b = beats[i];
-      if (b.t <= t) { const u = (t - b.t) / b.len; if (u < 1) v = beatShape(u); break; }
-    }
+    for (let i = beats.length - 1; i >= 0; i--) { const b = beats[i]; if (b.t <= t) { const u = (t - b.t) / b.len; if (u < 1) v = beatShape(u); break; } }
     const py = base - v * amp;
     if (pen) g.lineTo(px, py); else { g.moveTo(px, py); pen = true; }
   }
@@ -264,15 +524,16 @@ function frame() {
     beats.push({ t: now, len: Math.min(60000 / currentBpm, 900) });
     while (beats.length && beats[0].t < now - SWEEP_MS * 2) beats.shift();
     const heart = $("heart"); heart.classList.remove("beat"); void heart.getBBox(); heart.classList.add("beat");
+    updateValues("now");
   }
-  drawTrend(now); drawSweep(now);
+  if (isLive()) drawMain("now");
+  drawSweep(now);
   requestAnimationFrame(frame);
 }
-requestAnimationFrame(frame);
 
+/* ---------- band and demo ---------- */
 // Heart Rate Measurement (0x2A37): flags bit 0 says whether the value is 8 or 16 bits.
 const parse = dv => dv.getUint8(0) & 1 ? dv.getUint16(1, true) : dv.getUint8(1);
-
 async function connect() {
   stop();
   if (!navigator.bluetooth) { setMode("", "このブラウザは Bluetooth を使えません。Android の Chrome で開いてください。"); return; }
@@ -285,11 +546,8 @@ async function connect() {
     ch.addEventListener("characteristicvaluechanged", e => add(parse(e.target.value)));
     await ch.startNotifications();
     setMode("live", `つながりました: ${device.name || "名前なし"}`);
-  } catch (e) {
-    setMode("", `つなげませんでした: ${e.message}`);
-  }
+  } catch (e) { setMode("", `つなげませんでした: ${e.message}`); }
 }
-
 function demo() {
   stop();
   let v = 72, phase = 0;
@@ -301,17 +559,17 @@ function demo() {
     add(Math.round(v));
   }, 1000);
 }
-
 function stop() {
   if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
   if (device && device.gatt.connected) device.gatt.disconnect();
   device = null;
   setMode("", "止まっています。");
 }
+$("connect").onclick = connect; $("demo").onclick = demo; $("stop").onclick = stop;
 
-$("connect").onclick = connect;
-$("demo").onclick = demo;
-$("stop").onclick = stop;
+renderAll();
+requestAnimationFrame(frame);
+fetch("_data.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(b => { if (b) { B = b; renderAll(); } }).catch(() => {});
 if (q.get("demo") === "1") demo();
 </script>
 </body>

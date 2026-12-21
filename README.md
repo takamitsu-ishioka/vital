@@ -25,7 +25,8 @@ JibunDev で作った「動く商品サンプル」の 1 つ（デモ。医療�
 記録（Gadgetbridge の書き出しから）:  
 
 ```  
-tools/vital_sample_fake.sh _fake/Gadgetbridge 2 1          # 架空の DB（本物と同じ表）  
+tools/vital_sample_fake.sh _fake/Gadgetbridge 7 1          # 架空の DB（本物と同じ表）  
+tools/vital_bundle_build.sh _fake/Gadgetbridge > web/_data.json   # 4 画面ぶんの JSON  
 tools/vital_sample_extract.sh _fake/Gadgetbridge 24 tsv > _fake/samples.tsv  
 tools/vital_alert_check.sh 45 120 5 < _fake/samples.tsv     # 帯の外に 5 分以上  
 tools/vital_page_build.sh 'バイタル（デモ）' 45 120 < _fake/samples.tsv > _site/index.html  
@@ -37,8 +38,9 @@ tools/vital_page_build.sh 'バイタル（デモ）' 45 120 < _fake/samples.tsv 
 
 | 道具 | 何をするか |  
 |---|---|  
-| web/live.html | バンドから 1 秒ごとの心拍を受けて流れるグラフにする。帯の外に 10 秒いると知らせる |  
-| tools/vital_sample_fake.sh | Gadgetbridge と同じ表（HUAWEI_ACTIVITY_SAMPLE）の架空の DB を作る |  
+| web/live.html | 4 画面（今・昨夜・1 日・1 週間）。今はバンドから 1 秒ごとの心拍を受けて流れるグラフにし、帯の外に 10 秒いると知らせる。ほかは web/_data.json を描く。脇役の数字を押すと主役のグラフになる |  
+| tools/vital_sample_fake.sh | Gadgetbridge と同じ表（HUAWEI_ACTIVITY_SAMPLE・睡眠・ストレス・皮膚温）の架空の DB を作る |
+| tools/vital_bundle_build.sh | DB から 4 画面ぶん（睡眠・24 時間・7 日）を JSON 1 つにまとめる |  
 | tools/vital_sample_extract.sh | DB から心拍・SpO2・歩数を 1 分ごとに取り出す（tsv / json） |  
 | tools/vital_alert_check.sh | 心拍が帯の外に続いた区間を拾う |  
 | tools/vital_page_build.sh | 記録のグラフの頁（スクリプトも外部ファイルも無い 1 枚）を作る |  

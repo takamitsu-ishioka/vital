@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Write a fake Gadgetbridge database (SQLite) with one HUAWEI Band sample a
-# minute, ending now. It has the same tables and columns as the real export,
-# so every later step can be tried before the band arrives. The heart rate
-# goes too high once (12 hours ago) and too low once (4 hours ago).
+# Write a fake Gadgetbridge database (SQLite) for a HUAWEI Band, ending now:
+# one activity sample a minute, plus sleep stages and sleep stats for each
+# night, stress every 30 minutes and skin temperature every hour. Same table
+# and column names as the real export, so every later step can be tried
+# before the band arrives. The heart rate goes too high once (12 hours ago)
+# and too low once (4 hours ago); SpO2 dips once in the last night.
 set -euo pipefail
 
 SCRIPT_NAME="$(basename "${BASH_SOURCE[0]}")"
@@ -11,7 +13,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 usage() {
   echo "$SCRIPT_NAME: $1" >&2
   echo "usage: $SCRIPT_NAME <out_db> <days> <seed>" >&2
-  echo "example: $SCRIPT_NAME _fake/Gadgetbridge 2 1" >&2
+  echo "example: $SCRIPT_NAME _fake/Gadgetbridge 7 1" >&2
   awk 'NR==1{next} /^#/{sub(/^# ?/, ""); print; next} {exit}' "${BASH_SOURCE[0]}" >&2
   exit 2
 }

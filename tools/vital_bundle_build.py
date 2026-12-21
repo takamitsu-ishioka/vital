@@ -107,6 +107,31 @@ def week(db, now_ms):
     return days
 
 
+def timeline(db, now_ms, days):
+    """Everything on one time axis for the chart-recorder screen: the last `days` days."""
+    since = now_ms - days * 86400000
+    act = rows(db, "SELECT TIMESTAMP, HEART_RATE, SPO, STEPS FROM HUAWEI_ACTIVITY_SAMPLE"
+                   " WHERE TIMESTAMP >= ? ORDER BY TIMESTAMP", (since // 1000,))
+    marks = [(ms(t), STAGES.get(s, "unknown")) for t, s in
+             rows(db, "SELECT TIMESTAMP, STAGE FROM HUAWEI_SLEEP_STAGE_SAMPLE ORDER BY TIMESTAMP") if ms(t) >= since]
+    nights = rows(db, "SELECT BED_TIME, WAKEUP_TIME FROM HUAWEI_SLEEP_STATS_SAMPLE ORDER BY TIMESTAMP")
+    wakes = sorted(ms(w) for _, w in nights)
+    stages = []
+    for i, (t, s) in enumerate(marks):
+        end = marks[i + 1][0] if i + 1 < len(marks) else t
+        wake = next((w for w in wakes if w >= t), None)
+        if wake is not None and end > wake:          # a night ends at its wake-up time, not at the next night
+            end = wake
+        if end > t:
+            stages.append([t, end, s])
+    return {"start": since, "end": now_ms, "stages": stages,
+            "hr": bucket([(t * 1000, h) for t, h, _, _ in act if h not in MISSING], 300000, "mean"),
+            "spo2": [[t * 1000, o] for t, _, o, _ in act if o not in MISSING],
+            "steps": bucket([(t * 1000, max(st, 0)) for t, _, _, st in act], 3600000, "sum"),
+            "stress": series(db, "HUAWEI_STRESS_SAMPLE", "STRESS", since),
+            "temp": series(db, "HUAWEI_TEMPERATURE_SAMPLE", "TEMPERATURE", since)}
+
+
 def main(argv):
     db = sqlite3.connect(f"file:{argv[1]}?mode=ro", uri=True)
     last = rows(db, "SELECT MAX(TIMESTAMP) FROM HUAWEI_ACTIVITY_SAMPLE")
@@ -118,7 +143,8 @@ def main(argv):
               "now": {"spo2": {"t": ms(spo[0][0]), "v": spo[0][1]} if spo else None,
                       "stress": latest(db, "HUAWEI_STRESS_SAMPLE", "STRESS"),
                       "temp": latest(db, "HUAWEI_TEMPERATURE_SAMPLE", "TEMPERATURE")},
-              "night": night(db), "day": day(db, now_ms), "week": week(db, now_ms)}
+              "night": night(db), "day": day(db, now_ms), "week": week(db, now_ms),
+              "timeline": timeline(db, now_ms, 7)}
     json.dump(bundle, sys.stdout, ensure_ascii=False, separators=(",", ":"))
     print()
     print(f"bundle: night {'yes' if bundle['night'] else 'none'}, day {len(bundle['day']['hr'])} hr points,"

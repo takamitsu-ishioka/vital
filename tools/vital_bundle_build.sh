@@ -2,7 +2,8 @@
 # Print one JSON object with everything the screens of web/live.html show
 # besides the live heart rate: last night's sleep (stages, score, SpO2,
 # breathing, HRV, ...), the last 24 hours (heart rate, steps, stress, skin
-# temperature, SpO2) and the last 7 days. Read from a Gadgetbridge database
+# temperature, SpO2), the last 7 days, and all of it on one time axis for
+# the chart-recorder screen. Read from a Gadgetbridge database
 # export, opened read-only. Tables the band does not fill come out empty.
 set -euo pipefail
 

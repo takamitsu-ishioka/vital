@@ -12,6 +12,8 @@
     昨夜    how was the sleep  sleep stages
     1 日    how was the day    24-hour heart rate
     1 週間  is it changing     resting heart rate by day
+    記録紙  everything at once  7 days on one time axis running down the screen (newest on top);
+                               scrolling is the only control, the fixed line in the middle reads out every lane
   Each screen has one main chart and small tiles. Tapping a tile that has a
   chart makes it the main chart (the one interaction besides swiping).
   The live heart rate never leaves the phone. The other screens read
@@ -42,7 +44,7 @@
   .chip.stopped i { background: var(--warn); border-radius: 2px; }
   #clock { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--dim); font-size: 13px; }
 
-  nav { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 14px; border-bottom: 1px solid var(--line); }
+  nav { display: grid; grid-template-columns: repeat(5, 1fr); margin: 0 14px; border-bottom: 1px solid var(--line); }
   nav button { background: none; border: 0; color: var(--dim); font: inherit; font-size: 14px; font-weight: 700;
     padding: 8px 0 10px; cursor: pointer; position: relative; }
   nav button.on { color: var(--text); }
@@ -109,6 +111,20 @@
   button.tile.on::after { content: "●"; color: var(--ok); }
   .tile.bad .v { color: var(--bad); }
 
+  .lanes { display: grid; grid-template-columns: 46px repeat(6, 1fr); gap: 0; font-size: 11px; color: var(--dim); text-align: center; }
+  .lanes > div { padding: 2px 0; } .lanes small { display: block; font-size: 9px; }
+  #readout { background: var(--panel); border: 1px solid var(--ok); border-radius: 12px; padding: 6px 0;
+    box-shadow: 0 0 14px rgba(57, 240, 138, .12); color: var(--text); }
+  #readout > div { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #readout > div:first-child { font-size: 11px; color: var(--ok); line-height: 1.25; }
+  #readout .bad { color: var(--bad); }
+  .paper-wrap { position: relative; }
+  #paper { height: clamp(320px, 58vh, 720px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+    scrollbar-width: thin; scrollbar-color: var(--line) transparent; overscroll-behavior: contain; }
+  #paper canvas { width: 100%; }
+  .cursor { position: absolute; left: 1px; right: 1px; top: 50%; height: 0; border-top: 2px solid var(--ok); pointer-events: none;
+    box-shadow: 0 0 10px var(--ok); }
+  .cursor::before { content: "▶"; position: absolute; left: 2px; top: -9px; font-size: 11px; color: var(--ok); }
   .controls { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
   .controls button { font: inherit; font-size: 15px; font-weight: 700; border-radius: 12px; padding: 14px 12px; cursor: pointer;
     border: 1px solid var(--line); background: var(--panel); color: var(--text); transition: transform .08s; }
@@ -132,7 +148,7 @@
   <div id="clock">--:--:--</div>
 </header>
 <nav id="tabs">
-  <button data-i="0" class="on">今</button><button data-i="1">昨夜</button><button data-i="2">1 日</button><button data-i="3">1 週間</button>
+  <button data-i="0" class="on">今</button><button data-i="1">昨夜</button><button data-i="2">1 日</button><button data-i="3">1 週間</button><button data-i="4">記録紙</button>
 </nav>
 
 <main id="pages">
@@ -192,6 +208,12 @@
     </div></div>
     <div class="panel"><h2><span class="title" data-title="week"></span><span data-note="week"></span></h2><canvas class="main" data-main="week"></canvas><div class="legend" data-legend="week"></div></div>
     <div class="tiles" data-tiles="week"></div>
+  </section>
+  <section class="page" id="p-paper">
+    <div class="label">CHART<span>記録紙 · 7 日 · 上が新しい · 縦にスクロール</span></div>
+    <div class="lanes" id="laneNames"></div>
+    <div class="lanes" id="readout"></div>
+    <div class="paper-wrap"><div id="paper"><canvas id="paperCanvas"></canvas></div><div class="cursor"></div></div>
   </section>
 </main>
 
@@ -475,9 +497,106 @@ function fillHeroes() {
   $("source").innerHTML = B ? `記録: ${B.device && /fake/i.test(B.device) ? "<b>架空のデータ</b>（デモ）" : (B.device || "")} · ${new Date(B.data_until).toLocaleString("ja-JP")} まで` : "";
 }
 function renderAll() {
-  M = metrics(); fillHeroes();
+  M = metrics(); fillHeroes(); drawPaper();
   PAGES.forEach(p => { renderTiles(p); if (p !== "now" || !isLive()) drawMain(p); });
 }
+
+/* ---------- chart recorder: one time axis, newest on top ---------- */
+const PX_PER_H = 22;
+const LANES = [
+  { key: "stages", name: "睡眠", unit: "" },
+  { key: "hr", name: "心拍", unit: "bpm", lo: 40, hi: 150, band: [LOW, HIGH], bad: v => v < LOW || v > HIGH, gap: 900000, tol: 600000 },
+  { key: "spo2", name: "SpO2", unit: "%", lo: 85, hi: 100, bad: v => v < 92, gap: 7200000, tol: 1800000 },
+  { key: "stress", name: "ストレス", unit: "1〜99", lo: 0, hi: 100, gap: 7200000, tol: 1800000 },
+  { key: "temp", name: "皮膚温", unit: "℃", lo: 32, hi: 36, gap: 7200000, tol: 3600000, fmt: v => v.toFixed(1) },
+  { key: "steps", name: "歩数", unit: "歩/時", lo: 0, hi: 0, bars: true, tol: 3600000 },
+];
+$("laneNames").innerHTML = `<div>時刻</div>` + LANES.map(l => `<div>${l.name}<small>${l.unit}</small></div>`).join("");
+const wday = t => "日月火水木金土"[new Date(t).getDay()];
+
+function paperGeom() {
+  const T = B.timeline, vh = $("paper").clientHeight, pad = vh / 2;
+  return { T, pad, y: t => pad + (T.end - t) / 3600000 * PX_PER_H, height: (T.end - T.start) / 3600000 * PX_PER_H + 2 * pad };
+}
+function drawPaper() {
+  const c = $("paperCanvas");
+  if (!B || !B.timeline) { c.style.height = "200px"; const [g, w, h] = fit(c); return empty(g, w, h); }
+  const { T, pad, y, height } = paperGeom();
+  c.style.height = `${height}px`;
+  const [g, w] = fit(c), left = 46, colW = (w - left) / LANES.length;
+  const steps = LANES.find(l => l.key === "steps"); steps.hi = Math.max(1, ...T.steps.map(p => p[1]));
+  // hour grid, day lines
+  g.font = "10px system-ui";
+  const d = new Date(T.end); d.setMinutes(0, 0, 0);
+  for (let t = d.getTime(); t >= T.start; t -= 3600000) {
+    const hr = new Date(t).getHours(), yy = y(t);
+    if (hr === 0) {
+      g.strokeStyle = "rgba(57, 240, 138, .35)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, yy); g.lineTo(w, yy); g.stroke();
+      g.fillStyle = C.ok; g.fillText(`${md(t)}(${wday(t)})`, 2, yy - 4);
+    } else if (hr % 3 === 0) {
+      g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.moveTo(left, yy); g.lineTo(w, yy); g.stroke();
+      g.fillStyle = C.dim; g.fillText(`${String(hr).padStart(2, "0")}:00`, 6, yy + 3);
+    }
+  }
+  LANES.forEach((l, i) => {
+    const x0 = left + i * colW;
+    g.strokeStyle = C.line; g.lineWidth = 1; g.beginPath(); g.moveTo(x0, pad); g.lineTo(x0, height - pad); g.stroke();
+    const xv = v => x0 + 4 + (Math.min(Math.max(v, l.lo), l.hi) - l.lo) / (l.hi - l.lo) * (colW - 8);
+    if (l.key === "stages") {
+      for (const [t0, t1, name] of T.stages) {
+        const s = STAGE[name]; if (!s) continue;
+        g.fillStyle = s.color; g.globalAlpha = .85;
+        g.fillRect(x0 + 3 + s.level * (colW - 6) / 8, y(t1), (colW - 6) * (1 - s.level / 8), Math.max(1, y(t0) - y(t1)));
+        g.globalAlpha = 1;
+      }
+      return;
+    }
+    if (l.band) { g.fillStyle = "rgba(57, 240, 138, .06)"; g.fillRect(xv(l.band[0]), pad, xv(l.band[1]) - xv(l.band[0]), height - 2 * pad); }
+    const pts = T[l.key];
+    if (l.bars) {
+      for (const [t, v] of pts) {
+        g.fillStyle = C.ok; g.globalAlpha = .75;
+        g.fillRect(x0 + 3, y(t + 3600000) + 1, Math.max(0, xv(v) - x0 - 3), Math.max(1, y(t) - y(t + 3600000) - 2));
+        g.globalAlpha = 1;
+      }
+      return;
+    }
+    g.lineWidth = 1.6; g.lineJoin = "round"; g.shadowBlur = 6;
+    for (let k = 1; k < pts.length; k++) {
+      const [ta, va] = pts[k - 1], [tb, vb] = pts[k];
+      if (tb - ta > l.gap) continue;
+      g.strokeStyle = l.bad && (l.bad(va) || l.bad(vb)) ? C.bad : C.ok; g.shadowColor = g.strokeStyle;
+      g.beginPath(); g.moveTo(xv(va), y(ta)); g.lineTo(xv(vb), y(tb)); g.stroke();
+    }
+    g.shadowBlur = 0;
+    for (const [t, v] of pts) if (l.bad && l.bad(v)) { g.fillStyle = C.bad; g.beginPath(); g.arc(xv(v), y(t), 2.2, 0, 7); g.fill(); }
+    if (pts.length && pts.length < 60) for (const [t, v] of pts) if (!(l.bad && l.bad(v))) { g.fillStyle = C.ok; g.beginPath(); g.arc(xv(v), y(t), 1.6, 0, 7); g.fill(); }
+  });
+  readPaper();
+}
+function nearest(pts, t, tol) {
+  let lo = 0, hi = pts.length - 1, best = null;
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (pts[mid][0] < t) lo = mid + 1; else hi = mid - 1; }
+  for (const k of [lo - 1, lo]) if (pts[k] && Math.abs(pts[k][0] - t) <= tol && (!best || Math.abs(pts[k][0] - t) < Math.abs(best[0] - t))) best = pts[k];
+  return best;
+}
+function readPaper() {
+  if (!B || !B.timeline) { $("readout").innerHTML = ""; return; }
+  const T = B.timeline, t = T.end - $("paper").scrollTop / PX_PER_H * 3600000;
+  const cells = [`<div>${md(t)}(${wday(t)})<br>${hm(t)}</div>`];
+  for (const l of LANES) {
+    if (l.key === "stages") {
+      const seg = T.stages.find(([a, b]) => a <= t && t < b);
+      cells.push(`<div style="color:${seg ? STAGE[seg[2]].color : "inherit"}">${seg ? STAGE[seg[2]].name : "--"}</div>`);
+      continue;
+    }
+    const p = l.bars ? T.steps.find(([a]) => a <= t && t < a + 3600000) : nearest(T[l.key], t, l.tol);
+    const v = p ? (l.fmt ? l.fmt(p[1]) : num(p[1])) : "--";
+    cells.push(`<div class="${p && l.bad && l.bad(p[1]) ? "bad" : ""}">${v}</div>`);
+  }
+  $("readout").innerHTML = cells.join("");
+}
+$("paper").addEventListener("scroll", readPaper, { passive: true });
 
 /* ---------- tabs and swipe ---------- */
 const pages = $("pages"), tabs = [...document.querySelectorAll("#tabs button")];
@@ -486,7 +605,7 @@ pages.addEventListener("scroll", () => {
   const i = Math.round(pages.scrollLeft / pages.clientWidth);
   tabs.forEach((b, j) => b.classList.toggle("on", i === j));
 }, { passive: true });
-window.addEventListener("resize", () => PAGES.forEach(p => { if (p !== "now" || !isLive()) drawMain(p); }));
+window.addEventListener("resize", () => { PAGES.forEach(p => { if (p !== "now" || !isLive()) drawMain(p); }); drawPaper(); });
 
 /* ---------- sweep strip (schematic, not an ECG) ---------- */
 const SWEEP_MS = 4000, beats = [];

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>心拍（ライブ）</title>
+<!--
+  Live heart rate, read straight from the band over Bluetooth (Web Bluetooth,
+  standard Heart Rate Service 0x180D / measurement 0x2A37). The band must be
+  broadcasting (HUAWEI: on the band, Settings > HR Data Broadcasts).
+  Nothing leaves the phone: the page has no server part. "デモ" makes up a
+  heart rate so the page can be shown without a band.
+  Range: ?low=45&high=120 in the URL (the values shown on the page).
+-->
+<style>
+  body { font-family: sans-serif; margin: 0; padding: 1rem; color: #222; background: #fafafa; }
+  h1 { font-size: 1.1rem; margin: 0 0 .5rem; }
+  .now { display: flex; align-items: baseline; gap: .5rem; }
+  #bpm { font-size: 4.5rem; font-weight: bold; font-variant-numeric: tabular-nums; }
+  #bpm.out { color: #c00; }
+  #heart { font-size: 2rem; color: #c00; transition: transform .1s; }
+  #heart.beat { transform: scale(1.35); }
+  canvas { width: 100%; height: 240px; background: #fff; border: 1px solid #ddd; display: block; }
+  .buttons { margin: .8rem 0; display: flex; gap: .5rem; flex-wrap: wrap; }
+  button { font-size: 1rem; padding: .6rem 1rem; }
+  #status { color: #555; font-size: .9rem; min-height: 1.2em; }
+  #alert { display: none; background: #c00; color: #fff; padding: .6rem; font-weight: bold; margin: .5rem 0; }
+  .note { color: #777; font-size: .8rem; }
+</style>
+</head>
+<body>
+<h1>心拍（ライブ）</h1>
+<div class="now"><span id="bpm">--</span><span>bpm</span><span id="heart">♥</span></div>
+<div id="alert"></div>
+<canvas id="graph"></canvas>
+<div class="buttons">
+  <button id="connect">バンドにつなぐ</button>
+  <button id="demo">デモ（架空の心拍）</button>
+  <button id="stop">止める</button>
+</div>
+<div id="status">止まっています。</div>
+<p class="note">緑の帯: <span id="range"></span> bpm。帯の外に 10 秒いると知らせます。データはこのスマホから出ません。</p>
+
+<script>
+"use strict";
+const q = new URLSearchParams(location.search);
+const LOW = Number(q.get("low") || 45), HIGH = Number(q.get("high") || 120);
+const WINDOW_SEC = 120, ALERT_SEC = 10;
+document.getElementById("range").textContent = `${LOW}〜${HIGH}`;
+
+const samples = [];            // [{t: ms, v: bpm}]
+let outSince = null, device = null, demoTimer = null;
+const $ = id => document.getElementById(id);
+const status = s => { $("status").textContent = s; };
+
+function add(v) {
+  const t = Date.now();
+  samples.push({ t, v });
+  while (samples.length && samples[0].t < t - WINDOW_SEC * 1000) samples.shift();
+  $("bpm").textContent = v;
+  const out = v < LOW || v > HIGH;
+  $("bpm").classList.toggle("out", out);
+  $("heart").classList.add("beat");
+  setTimeout(() => $("heart").classList.remove("beat"), 150);
+  outSince = out ? (outSince ?? t) : null;
+  const alerting = outSince !== null && t - outSince >= ALERT_SEC * 1000;
+  $("alert").style.display = alerting ? "block" : "none";
+  if (alerting) {
+    $("alert").textContent = `${v < LOW ? "低い" : "高い"}心拍が ${Math.round((t - outSince) / 1000)} 秒続いています`;
+    if (navigator.vibrate) navigator.vibrate(200);
+  }
+}
+
+function draw() {
+  const c = $("graph"), dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== w * dpr) { c.width = w * dpr; c.height = h * dpr; }
+  const g = c.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const lo = 30, hi = 170, now = Date.now(), left = 34;
+  const x = t => left + (w - left) * (1 - (now - t) / (WINDOW_SEC * 1000));
+  const y = v => h * (hi - v) / (hi - lo);
+  g.fillStyle = "#e8f3ea"; g.fillRect(left, y(HIGH), w - left, y(LOW) - y(HIGH));
+  g.font = "11px sans-serif"; g.fillStyle = "#888"; g.strokeStyle = "#eee";
+  for (let v = 40; v <= 160; v += 20) {
+    g.beginPath(); g.moveTo(left, y(v)); g.lineTo(w, y(v)); g.stroke();
+    g.fillText(v, 4, y(v) + 4);
+  }
+  for (let s = 0; s <= WINDOW_SEC; s += 30) g.fillText(s ? `-${s}秒` : "今", x(now - s * 1000) - (s ? 14 : 10), h - 4);
+  g.strokeStyle = "#335"; g.lineWidth = 2; g.beginPath();
+  // A gap (no reading for 3 s: band out of reach, or the tab was in the background) breaks the line.
+  samples.forEach((p, i) => i && p.t - samples[i - 1].t <= 3000 ? g.lineTo(x(p.t), y(p.v)) : g.moveTo(x(p.t), y(p.v)));
+  g.stroke();
+  g.fillStyle = "#c00";
+  for (const p of samples) if (p.v < LOW || p.v > HIGH) { g.beginPath(); g.arc(x(p.t), y(p.v), 3, 0, 7); g.fill(); }
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
+
+// Heart Rate Measurement (0x2A37): flags bit 0 says whether the value is 8 or 16 bits.
+function parse(dv) {
+  return dv.getUint8(0) & 1 ? dv.getUint16(1, true) : dv.getUint8(1);
+}
+
+async function connect() {
+  stop();
+  if (!navigator.bluetooth) { status("このブラウザは Bluetooth を使えません。Android の Chrome で、https のページを開いてください。"); return; }
+  try {
+    status("バンドを選んでください（バンドで「心拍数データ共有」を入れておく）…");
+    device = await navigator.bluetooth.requestDevice({ filters: [{ services: ["heart_rate"] }] });
+    device.addEventListener("gattserverdisconnected", () => status("切れました。もう一度「バンドにつなぐ」を押してください。"));
+    const server = await device.gatt.connect();
+    const ch = await (await server.getPrimaryService("heart_rate")).getCharacteristic("heart_rate_measurement");
+    ch.addEventListener("characteristicvaluechanged", e => add(parse(e.target.value)));
+    await ch.startNotifications();
+    status(`つながりました: ${device.name || "名前なし"}`);
+  } catch (e) {
+    status(`つなげませんでした: ${e.message}`);
+  }
+}
+
+function demo() {
+  stop();
+  let v = 72, phase = 0;
+  status("デモ: 架空の心拍です（20 秒ほどで一度、高くなります）。");
+  demoTimer = setInterval(() => {
+    phase++;
+    const target = phase % 60 > 20 && phase % 60 < 38 ? 132 : 72;
+    v += (target - v) * 0.25 + (Math.random() - 0.5) * 3;
+    add(Math.round(v));
+  }, 1000);
+}
+
+function stop() {
+  if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+  if (device && device.gatt.connected) device.gatt.disconnect();
+  device = null;
+  status("止まっています。");
+}
+
+$("connect").onclick = connect;
+$("demo").onclick = demo;
+$("stop").onclick = stop;
+</script>
+</body>
+</html>

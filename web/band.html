@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VITAL — バンドとの対話（観測）</title>
+<style>
+body{margin:0;background:#101614;color:#e6efe9;font:15px/1.6 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:16px}
+h1{font-size:20px;margin:4px 0 8px}
+p{color:#a9b8af;margin:4px 0 12px}
+button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #3d5247;background:#1d2a24;color:#e6efe9;margin:0 8px 8px 0}
+button:disabled{opacity:.4}
+#log{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a0f0d;border:1px solid #2b3a33;border-radius:8px;padding:10px;font:12px/1.5 ui-monospace,monospace;min-height:200px}
+.ok{color:#8fd6a8}.bad{color:#ff8a80}
+</style>
+</head>
+<body>
+<main>
+<h1>バンドとの対話（観測）</h1>
+<p>HUAWEI のバンドに、自作の手順で話しかけます。今は最初の挨拶（LinkParams）だけを送り、返事をそのまま記録します。返事から、どの認証の手順を書けばよいかが決まります。記録は「写す」で写して、開発者に渡してください。</p>
+<button id="go">バンドにつなぐ</button><button id="copy">記録を写す</button>
+<div id="log"></div>
+</main>
+<script src="huawei.js"></script>
+<script>
+"use strict";
+const H = window.Huawei, logEl = document.getElementById("log");
+function log(text, cls) {
+  const line = document.createElement("div");
+  line.textContent = new Date().toTimeString().slice(0, 8) + " " + text;
+  if (cls) line.className = cls;
+  logEl.append(line);
+}
+// What LinkParams' answer means (names from reading Gadgetbridge).
+function explainLinkParams(items) {
+  const g = (t) => H.tlvGet(items, t);
+  const n = (t) => (g(t) ? H.readUint(g(t)) : undefined);
+  const nonce = g(5);
+  const info = {
+    protocolVersion: n(1), sliceSize: n(2), mtu: n(3), interval: n(4),
+    authVersion: nonce ? nonce[1] : undefined, serverNonce: nonce ? H.hex(nonce.slice(2, 18)) : undefined,
+    deviceSupportType: n(7), authAlgo: n(8), bondState: n(9), encryptMethod: n(0x0c)
+  };
+  const t = info.deviceSupportType;
+  info.authBranch = t === undefined || t === 0 ? "normal（PIN なし、固定の値で認証）"
+    : "HiChain（supportType " + t + "。次に SecurityNegotiation で full か Lite かが決まる）";
+  return info;
+}
+async function go() {
+  document.getElementById("go").disabled = true;
+  try {
+    log("バンドを探しています…");
+    const device = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: "HUAWEI" }, { services: [H.SERVICE] }],
+      optionalServices: [H.SERVICE, "heart_rate", "device_information", "battery_service"]
+    });
+    log("見つけた: " + device.name);
+    const gatt = await device.gatt.connect();
+    log("つながった", "ok");
+    const services = await gatt.getPrimaryServices();
+    log("サービス: " + services.map((s) => s.uuid).join(", "));
+    const svc = await gatt.getPrimaryService(H.SERVICE);
+    const write = await svc.getCharacteristic(H.WRITE), notify = await svc.getCharacteristic(H.NOTIFY);
+    const reader = new H.Reader();
+    notify.addEventListener("characteristicvaluechanged", (ev) => {
+      const chunk = new Uint8Array(ev.target.value.buffer);
+      log("← " + H.hex(chunk));
+      try {
+        for (const m of reader.push(chunk)) {
+          log("  メッセージ service=" + m.service + " command=" + m.command + (m.raw ? " (TLV でない)" : ""));
+          if (m.raw) continue;
+          const items = H.tlvDecode(m.body);
+          for (const [tag, v] of items) log("    tag " + tag.toString(16).padStart(2, "0") + " = " + H.hex(v));
+          if (m.service === 1 && m.command === 1) log("  LinkParams: " + JSON.stringify(explainLinkParams(items), null, 1), "ok");
+        }
+      } catch (e) { log("  読み解けない: " + e.message, "bad"); }
+    });
+    await notify.startNotifications();
+    log("知らせの購読を始めた");
+    const body = H.tlvEncode([[1, new Uint8Array(0)], [2, new Uint8Array(0)], [3, new Uint8Array(0)], [4, new Uint8Array(0)]]);
+    for (const f of H.frames(0x01, 0x01, body)) { log("→ " + H.hex(f)); try { await write.writeValueWithResponse(f); } catch (e) { log("  応答つきの書き込みが断られたので、応答なしで送り直す: " + e.message); await write.writeValueWithoutResponse(f); } }
+    log("LinkParams を送った。返事を待っています（10 秒）");
+    setTimeout(() => log("（ここまでの記録を「写す」で写してください）"), 10000);
+  } catch (e) {
+    log("失敗: " + e.name + ": " + e.message, "bad");
+    document.getElementById("go").disabled = false;
+  }
+}
+document.getElementById("go").onclick = go;
+document.getElementById("copy").onclick = async () => {
+  await navigator.clipboard.writeText(logEl.innerText);
+  log("写した", "ok");
+};
+if (!navigator.bluetooth) log("このブラウザは Web Bluetooth を使えません（Android の Chrome で開いてください）", "bad");
+</script>
+</body>
+</html>

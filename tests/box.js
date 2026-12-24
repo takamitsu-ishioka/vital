@@ -32,6 +32,15 @@ const raw = (id, method, token, body) => globalThis.fetch("box/" + id, { method,
     await new Promise((r) => setTimeout(r, 5)); await send(me, { since: T + 60000, until: T + 240000 }, data(1, 2, 3, 4, 5)); g = await Inbox.fetch("P", row); assert.equal(g.state, "stopped"); assert.equal(await have(), "1,2,3"); // it works forward only: what came before stays, nothing after
     await Box.put(inv, first.text); assert.equal((await Inbox.fetch("P", row)).state, "stopped"); assert.equal(await have(), "1,2,3"); // an old letter put back
     assert.equal(kept.meta.P.wills.length, 2); assert.match(kept.meta.P.wills[1].text, /"until":\d+/); await Inbox.drop("P"); assert.equal(await have(), ""); }
+  // The phone's clock was set back an hour: "no more" is still heard at once, and an older, later-looking letter cannot undo it.
+  { const k = await Box.newKey(), inv = await Box.invite(k), id = (await Box.open(k)).id, me = await Box.newSigner(), T = Math.floor(Date.now() / 60000) * 60000 - 600000, row = { key: k, phone: null }, clock = Date.now;
+    const put = async (will, n) => { const l = await Box.letter(me, id, will, { minutes: { [T + n * 60000]: { hr: 60 + n } }, sleep: {} }); await Box.put(inv, l.text); return l; }, have = async () => Object.values((await Inbox.load("Q")).r.minutes).map((x) => x.hr - 60).join();
+    const one = await put({ since: T }, 1); row.phone = (await Inbox.fetch("Q", row)).phone;
+    try { Date.now = () => clock() - 3600000;
+      const two = await put({ since: T, sent: one.sent }, 2); assert.ok(two.sent > one.sent); await Inbox.fetch("Q", row); assert.equal(await have(), "1,2"); // the phone knows when it sent last
+      await put({ since: T, until: T + 240000 }, 3); assert.equal((await Inbox.fetch("Q", row)).state, "stopped"); assert.equal(await have(), "1,2,3"); // even if it does not
+      await Box.put(inv, two.text); assert.equal((await Inbox.fetch("Q", row)).state, "stopped"); assert.ok((await Inbox.load("Q")).meta.until); } finally { Date.now = clock; }
+    await Inbox.drop("Q"); }
   // The heart rate of this moment: another box, same rules.
   { const k = await Box.newKey(), inv = await Box.invite(k), me = await Box.newSigner(), thief = await Box.newSigner(), a = await Box.aside(inv), b2 = await Box.aside(k), T = Date.now(), row = { key: k, phone: me.x + "." + me.y };
     assert.equal(a.id, b2.id); assert.notEqual(a.id, (await Box.open(k)).id); assert.equal(await Inbox.live(row), null);

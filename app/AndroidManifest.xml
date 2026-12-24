@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="jp.starship.jibundevvital">
+  <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="36" />
+  <uses-feature android:name="android.hardware.bluetooth_le" />
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+  <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <!-- allowBackup is off: the keys and the records must not leave this phone by way of a backup -->
+  <application android:name=".Vital" android:label="バイタル" android:icon="@drawable/icon" android:allowBackup="false"
+      android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+    <activity android:name=".Front" android:exported="true" android:launchMode="singleTask"
+        android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|density|fontScale">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+      <!-- The clinic's QR code opens here instead of Chrome. The site vouches for the app in /.well-known/assetlinks.json -->
+      <intent-filter android:autoVerify="true">
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="https" android:host="vital.jibundev.starship.jp" android:path="/band.html" />
+      </intent-filter>
+      <!-- What band_dev.html in Chrome hands over (the owner is asked first; see bluetooth.js) -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="vital" android:host="handover" />
+      </intent-filter>
+    </activity>
+    <service android:name=".Stay" android:exported="false" android:foregroundServiceType="connectedDevice" />
+  </application>
+</manifest>

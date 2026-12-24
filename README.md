@@ -1,7 +1,21 @@
-# vital  
+# JibunDevVital  
+
+> [!IMPORTANT]  
+> **【責務分界】**  
+> **JibunDevVital は、すべて参照実装である。**  
+> サーバーも、スマホも、病院の PC も、ユーザー（病院）が自分で立て、自分で運用する。  
+> vital.jibundev.starship.jp は、見本である。患者の本番の記録には使わないこと。  
+>
+> - 改変は自由（AGPL-3.0 の範囲で）。  
+> - 参照実装のバグ・改良案は [issue](https://github.com/takamitsu-ishioka/vital/issues) で受け付けます。対応の保証はしません。  
+> - 9,800 円。使ってみて、役に立ったら。受け付けは 2027-04-01 から。  
+
+**自分で作れる・直せる気がしなくても、大丈夫です。** どうしたいかを教えてください。作者がお手伝いします。見積もりは無料です。→ [サービスメニューと連絡先](https://jibundev.starship.jp/services.html)  
+
+短い呼び方は vital、患者のスマホでは「バイタル」。  
 
 腕のバンドの心拍を、眼の前で流れるグラフにする。  
-JibunDev で作った「動く商品サンプル」の 1 つ（デモ。医療機器ではない）。  
+JibunDev（玉ねぎ = 開発主体）で作った物（開発対象）の 1 つ。JibunDev に手本として同梱する予定（デモ。医療機器ではない）。  
 
 ## 方針: 参照実装  
 
@@ -12,7 +26,9 @@ JibunDev で作った「動く商品サンプル」の 1 つ（デモ。医療�
 - 付ける: 患者が「見せる」を押している間だけ、今の心拍を病院の画面で動かす（同じ鍵の、もう 1 つの箱。2 秒ごとに直近 2 分を上書きし、病院の PC には残さない）。それ以外に病院で見えるのは、届いた記録  
 - 付けない: ログイン、見張り、急変の知らせ。記録は 1 日に 1 回ほど届くもので、診察で振り返るためにある  
 - バンドから読めた値は、意味が分からなくても捨てず、番号のまま病院の画面とファイルまで通す  
-- 責任の境界: vital は、バンドの記録の読み方と画面を渡す。バンド本体の操作・表示・測定の精度は、メーカーの責任  
+- 「脈のリズムを測る」で測った 1 分から最初のストレスの点数を計算し、「これからは自分で測る」ようにバンドに伝える（`web/stress.js`）。点数はメーカーの考えたもので、診断ではない  
+- 画面は、数えたことだけを出す。病名は出さない（病名を言うのは人）  
+- バンド本体の操作・表示・測定の精度は、メーカーの責任  
 - 対応機種の一覧は作らない。確かめた事実: 2026-12-24 に HUAWEI Band 11 の 1 本で動いた。ほかのバンドに対応するかを決めるのも、そのために書き換えるのも、使う人（病院）  
 - スマホのページは、使う人ごとに分ける: 患者は band.html、このプログラムを直す人は band_dev.html（通信の記録が見える。どこにも送らない）。バンドと話す手順だけを `web/link.js` で共有する  
 - 続きの作り方: band_dev.html の「測った値をファイルに出す」で JSON を取り出し、好きな所で使う。形は `web/records.js` を見る  
@@ -79,9 +95,13 @@ tools/vital_page_build.sh 'バイタル（デモ）' 45 120 < _fake/samples.tsv 
 | tools/vital_sample_extract.sh | DB から心拍・SpO2・歩数を 1 分ごとに取り出す（tsv / json） |  
 | tools/vital_alert_check.sh | 心拍が帯の外に続いた区間を拾う |  
 | tools/vital_page_build.sh | 記録のグラフの頁（スクリプトも外部ファイルも無い 1 枚）を作る |  
-| tools/vital_server_setup.sh | web/ をサーバーに置き、Caddy で https にする（冪等） |
+| tools/vital_server_setup.sh | web/ をサーバーに置き、Caddy で https にする（冪等） |  
+| tools/vital_tests_run.sh | 全部の検査を流す（Node の検査は同時に、本物の Chrome での通しは単独で） |  
+| tools/vital_web_deploy.sh | web/ の変わったファイルだけをサーバーに置く。置く前に「yes」を待ち、控えを取り、置いた後に全ファイルの一致を確かめる |  
+| tools/vital_app_handover.sh | Android アプリを組み立て、「yes」を待って、スマホから見えるフォルダに置く |  
+| tools/vital_map_build.sh | 全体と責務の境界の図（SVG）を描く。部品の一覧は実装から拾う |  
 
 ## ライセンス  
 
 AGPL-3.0（`LICENSE`）。使うのも、書き換えるのも、商売に使うのも自由。書き換えた版を配ったり、ネットワーク越しに使わせたりするときは、その中身も同じ条件で見せること。  
-バンドとの話し方（`web/huawei.js`・`web/hichain.js`・`web/link.js`・`web/records.js`）は、[Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge)（AGPL-3.0）のプログラムを読んで書いた。  
+バンドとの話し方（`web/huawei.js`・`web/hichain.js`・`web/link.js`・`web/records.js`・`web/stress.js`）は、[Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge)（AGPL-3.0）のプログラムを読んで書いた。  

@@ -1,0 +1,2 @@
+[{ "relation": ["delegate_permission/common.handle_all_urls"],
+   "target": { "namespace": "android_app", "package_name": "jp.starship.jibundevvital", "sha256_cert_fingerprints": ["F3:61:9F:83:E0:60:27:67:4E:25:41:62:4A:02:7F:82:DD:B9:B2:72:36:A4:B9:A5:54:84:8F:B6:06:B2:78:3F"] } }]

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VITAL — バンドとの対話（開発用）</title>
+<title>JibunDevVital — バンドとの対話（開発用）</title>
 <style>
 body{margin:0;background:#101614;color:#e6efe9;font:15px/1.6 system-ui,sans-serif}
 main{max-width:760px;margin:auto;padding:16px}
@@ -22,12 +22,12 @@ a{color:#8fd6a8}.ok{color:#8fd6a8}.bad{color:#ff8a80}#bpm{font-size:3em;margin:0
 <p>このプログラムを直す人のためのページです。患者さんは <a href="band.html">band.html</a> を使います。ここからは、どこにも送りません。<br>HUAWEI のバンドに、自作の手順で話しかけます。挨拶 → 認証 → 記録の設定 → たまった記録の読み出し、の順に進みます。読んだ記録は、このスマホの中だけに置き、<a href="live.html">心拍ライブ</a>の画面に出ます。合鍵は、下の記録には出しません。</p>
 <button id="go">バンドにつなぐ</button><button id="last" hidden>前回の記録を写す（患者用のページの分も）</button><b id="bpm">--</b>
 <div id="log"></div>
-<div id="bar"><button id="copy">記録を写す</button><button id="out">測った値をファイルに出す</button><button id="read" hidden>記録を読み直す</button><button id="body" hidden>体の情報を送る</button><button id="agree" hidden>HUAWEI の規約に同意する（バンドに伝える）</button></div>
+<div id="bar"><button id="copy">記録を写す</button><button id="out">測った値をファイルに出す</button><button id="read" hidden>記録を読み直す</button><button id="body" hidden>体の情報を送る</button><button id="agree" hidden>HUAWEI の規約に同意する（バンドに伝える）</button><button id="hand">アプリに引き継ぐ</button></div>
 </main>
 <script src="huawei.js?v=15"></script>
 <script src="hichain.js?v=15"></script>
-<script src="link.js?v=1"></script>
-<script src="records.js?v=23"></script>
+<script src="link.js?v=7"></script>
+<script src="records.js?v=24"></script>
 <script>
 "use strict";
 const H = window.Huawei, el = (i) => document.getElementById(i), before = localStorage.getItem("band.log"), logEl = document.getElementById("log");
@@ -92,6 +92,16 @@ async function go() {
 el("go").onclick = go;
 el("last").hidden = !before;
 el("last").onclick = async () => { await navigator.clipboard.writeText(before); log("前回の記録を写した", "ok"); };
+// The Android app on this phone goes on with this Chrome's key for the band and its clinic. The key goes from Chrome to that app only.
+el("hand").onclick = async () => {
+  const all = Object.keys(localStorage).filter((k) => /^band\.token\./.test(k)), self = localStorage.getItem("band.self"); let slot = all.length === 1 ? all[0] : null;
+  if (!slot && self && all.length) { log("合鍵が " + all.length + " つあります。出てきた画面で、バンドを選んでください"); const d = await BandLink.known() || await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: "HUAWEI" }] }).catch(() => null); slot = d && all.find((k) => k === "band.token." + d.id); }
+  if (!self || !all.length) return log("この Chrome には、バンドの登録がありません", "bad");
+  if (!slot) return log("合鍵のあるバンドが選ばれませんでした。バンドがほかのアプリとつながっていると、見つかりません", "bad");
+  const c = JSON.parse(localStorage.getItem("vital.clinic") || "null"), text = new TextEncoder().encode(JSON.stringify({ self, token: localStorage.getItem(slot), clinic: c && !c.until ? c : null }));
+  log("アプリに渡した。アプリの画面で OK を押してください（アプリが入っていなければ、何も起きません）", "ok");
+  location.href = "intent://handover/" + btoa(String.fromCharCode(...text)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") + "#Intent;scheme=vital;package=jp.starship.jibundevvital;end";
+};
 el("copy").onclick = async () => { await navigator.clipboard.writeText(logEl.innerText); log("写した", "ok"); };
 // The way out: whoever wants more than this makes it from this file (JSON; the keys are times in ms).
 el("out").onclick = () => {

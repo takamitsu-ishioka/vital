@@ -24,8 +24,8 @@
     if (spo2.length >= RULE.spo2Nights) r.push({ code: "spo2", high: true, text: "夜の SpO2 が " + RULE.spo2 + "% を下回った（3 晩のうち " + spo2.length + " 晩、最低 " + Math.min(...spo2) + "%）" });
     if (u.sleep != null && sleep != null && sleep <= u.sleep - RULE.sleepLess) r.push({ code: "sleep", text: "睡眠が短い（普段 " + hm(u.sleep) + " → " + hm(sleep) + "）" });
     if (u.steps != null && steps != null && steps <= u.steps * RULE.stepsRatio) r.push({ code: "steps", text: "歩く量が半分以下（普段 " + Math.round(u.steps).toLocaleString("ja-JP") + " → " + Math.round(steps).toLocaleString("ja-JP") + " 歩）" });
-    // What was counted, then a question: the answer is the doctor's.
-    if (p.beats && p.beats.sure && p.beats.off >= RULE.off) r.push({ code: "beats", text: "脈の間隔が、1 分間に " + p.beats.off + " 回、大きくずれた。" + (/不整脈/.test(p.why || "") ? "いつもの" : "") + "不整脈でしょうか？" });
+    // Only what was counted. The page never names a disease: that is for people to say.
+    if (p.beats && p.beats.sure && p.beats.off >= RULE.off) r.push({ code: "beats", text: "脈の間隔が、1 分間に " + p.beats.off + " 回、大きくずれた" });
     if (r.length) return { level: r.some((x) => x.high) ? "high" : "mid", usual: u, reasons: r };
     if (Object.values(u).some((v) => v == null)) return { level: "few", usual: u, reasons: [{ code: "few", text: "記録がまだ少なく、普段と比べられない" }] };
     return { level: "ok", usual: u, reasons: [] };

@@ -11,7 +11,8 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; TMP="$(mktemp -d)"; WIN="$(mktemp -d /mnt
 mkdir "$TMP/web"; cp "$HERE"/../web/*.html "$HERE"/../web/*.js "$HERE/box_chrome.html" "$TMP/web/"
 python3 "$HERE/box_site.py" "$TMP/web" "$TMP/boxes" "$1" >/dev/null 2>&1 & SERVER=$!
 trap 'kill $SERVER; rm -rf "$TMP" "$WIN"' EXIT
-sleep 1
+for _ in $(seq 100); do curl -sf -m 2 -o /dev/null "http://localhost:$1/box_chrome.html" && break; sleep 0.1; done
+curl -sf -m 2 -o /dev/null "http://localhost:$1/box_chrome.html" || { echo "$SCRIPT_NAME: the test server did not start on port $1. Next: try another port." >&2; exit 1; }
 timeout 80 "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe" --headless --disable-gpu --user-agent="Mozilla/5.0 (Linux; Android 14) Chrome/140.0 Mobile" --enable-logging=stderr --user-data-dir="$(wslpath -w "$WIN")\\p" --virtual-time-budget=90000 --dump-dom "http://localhost:$1/box_chrome.html" >"$TMP/dom" 2>"$TMP/err"
 sed -n '/<pre/,/<\/pre>/p' "$TMP/dom" | sed 's/<[^>]*>//g'
 grep -a CONSOLE "$TMP/err"

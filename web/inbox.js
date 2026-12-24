@@ -32,7 +32,7 @@
     let l, r; try { l = await root.Box.readLetter(b.text, (await root.Box.open(row.key)).id); r = root.Clinic.readFile(l.data, true); } catch (e) { return { state: "bad" }; }
     if (row.phone && row.phone !== l.phone) return { state: "other" };
     const { since, until } = l.will, { meta } = await load(id), state = until ? "stopped" : "ok";
-    if (meta.sent > l.sent && meta.phone === l.phone) return { state: meta.until ? "stopped" : "ok", phone: l.phone, sent: meta.sent }; // an old letter put back: ignored
+    if (!until && meta.phone === l.phone && (meta.until || meta.sent > l.sent)) return { state: meta.until ? "stopped" : "ok", phone: l.phone, sent: meta.sent }; // an old letter put back: ignored. "No more" is always heard, whatever the phone's clock says, and is final
     if (meta.sent !== l.sent || meta.phone !== l.phone) {
       for (const k of KINDS) for (const t of Object.keys(r[k])) if (Number(t) < since || (until && Number(t) >= until)) delete r[k][t];
       await keep(id, r, (m) => ({ ...m, sent: l.sent, phone: l.phone, since, until, wills: [...(m.wills || []).filter((w) => w.text !== l.paper.text), l.paper] }));

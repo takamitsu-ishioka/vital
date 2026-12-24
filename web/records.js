@@ -90,11 +90,15 @@
     return nights;
   }
   // The stress file: 48 bytes of head (version at byte 10), then 66 bytes each.
+  // -> [[t_ms, score, what else it says]]: how sure and how strong, the flags, and the ten numbers the score was made from (and two empty ones).
   function parseStress(file) {
     if (file.length < 48) return [];
     if (view(file).getUint16(10) !== 3) throw new Error("ストレスの記録の版 " + view(file).getUint16(10) + " は未対応");
     const out = [];
-    for (let i = 48; i + 66 <= file.length; i += 66) { const v = view(file.slice(i, i + 66)); if (v.getUint32(0) && v.getUint32(4) && v.getUint8(12)) out.push([v.getUint32(4) * 1000, v.getUint8(12)]); }
+    for (let i = 48; i + 66 <= file.length; i += 66) { const v = view(file.slice(i, i + 66)); if (!v.getUint32(0) || !v.getUint32(4) || !v.getUint8(12)) continue;
+      const rest = { stStart: v.getUint32(0) * 1000, stKind: v.getUint32(8), stLevel: v.getUint8(13), stC: v.getUint8(14), stType: v.getUint8(15), stAcc: v.getUint8(16), stPpg: v.getUint8(17) };
+      for (let k = 0; k < 12; k++) { const x = v.getFloat32(18 + k * 4); if (Number.isFinite(x)) rest["st" + (k + 1)] = x; }
+      out.push([v.getUint32(4) * 1000, v.getUint8(12), rest]); }
     return out;
   }
   // The "dictionary": rows of (start, end, changed) with numbered values.
@@ -200,7 +204,7 @@
       const nights = parseSleep(await readFile(io, "sequence_data", 0x16, from, to, 700013), able.bedTime);
       return put("sleep", nights.map((n) => [n.start, n]));
     });
-    await step("ストレス", async () => put("stress", parseStress(await readFile(io, "rrisqi_data.bin", 0x10, from, to))));
+    await step("ストレス", async () => { const l = parseStress(await readFile(io, "rrisqi_data.bin", 0x10, from, to)); for (const [t, , x] of l) r.more[t] = { ...r.more[t], ...x }; return put("stress", l); });
     const names = ["hrv", "emotion", "apnea"].filter((n) => able[n]);
     if (names.length) await step("HRV・気分・呼吸の乱れ", async () => { const d = await readDict(io, names, from * 1000, now, log); for (const [t, c, x] of d.more) r.more[t] = { ...r.more[t], [c]: x }; return names.reduce((n, k) => n + put(k, d[k]), 0); });
     if (counts["1 分ごとの記録"] === undefined || counts["睡眠"] === undefined) { r.read = was; store.setItem(KEY, JSON.stringify(r)); }
@@ -213,7 +217,9 @@
     sleep: ["睡眠ごと", { asleep: "眠った時刻", wake: "目が覚めた時刻", bed: "床に入った時刻", rise: "床を出た時刻", score: "点数", valid: "有効の印", quality: "記録の質", deepPart: "深い眠り（deepPart）", prepare: "寝る準備をした時刻", feeling: "目覚めの気分（番号の意味は不明）", version: "記録の版", latency: "寝つくまでの時間", efficiency: "睡眠効率", rdi: "RDI（呼吸障害の指数）",
       wakes: "目覚め", turns: "寝返り", snore: "いびき", hrMin: "心拍 最低", hrMax: "心拍 最高", hrAvg: "心拍 平均", spo2Min: "SpO2 最低", spo2Max: "SpO2 最高", spo2Avg: "SpO2 平均", breathMin: "呼吸数 最低", breathMax: "呼吸数 最高", breathAvg: "呼吸数 平均", hrv: "HRV",
       hrLow: "心拍 普段の下", hrHigh: "心拍 普段の上", hrDays: "心拍 普段が決まるまでの日数", spo2Low: "SpO2 普段の下", spo2High: "SpO2 普段の上", spo2Days: "SpO2 普段が決まるまでの日数", breathLow: "呼吸数 普段の下", breathHigh: "呼吸数 普段の上", breathDays: "呼吸数 普段が決まるまでの日数", hrvLow: "HRV 普段の下", hrvHigh: "HRV 普段の上", hrvDays: "HRV 普段が決まるまでの日数" }],
-    hrv: ["ときどき", "HRV（RMSSD）"], stress: ["ときどき", "ストレス"], emotion: ["ときどき", "気分（番号の意味は不明）"], apnea: ["ときどき", "呼吸の乱れ（4 段階）"], more: ["ときどき", { c500031842: "気分の細かい値（覚醒）", c500031347: "気分の細かい値（快・不快）", c500031160: "気分の細かい値（元の状態）" }], beats: ["押したとき", "1 拍ごとの間隔（届いた数）"] };
+    hrv: ["ときどき", "HRV（RMSSD）"], stress: ["ときどき", "ストレス"], emotion: ["ときどき", "気分（番号の意味は不明）"], apnea: ["ときどき", "呼吸の乱れ（4 段階）"], more: ["ときどき", { c500031842: "気分の細かい値（覚醒）", c500031347: "気分の細かい値（快・不快）", c500031160: "気分の細かい値（元の状態）",
+      stStart: "ストレスを測り始めた時刻", stLevel: "ストレスの段階（1〜4）", stKind: "ストレスの計算の種類", stC: "ストレスの印 c（意味は不明）", stType: "ストレスの測り方（番号の意味は不明）", stAcc: "ストレスの印 acc（動きの印らしい）", stPpg: "ストレスの印 ppg（光の印らしい）",
+      st1: "ストレスの元: 一番多い間隔の拍の数", st2: "ストレスの元: 心拍のばらつき", st3: "ストレスの元: 間隔の幅（ms）", st4: "ストレスの元: とても遅いゆれの割合（%）", st5: "ストレスの元: RMSSD（ms）", st6: "ストレスの元: 一番多い間隔（ms）", st7: "ストレスの元: ばらつきの縦横の比", st8: "ストレスの元: 速いゆれの強さ", st9: "ストレスの元: 遅いゆれの強さ", st10: "ストレスの元: 遅いゆれの割合（%）" }], beats: ["押したとき", "1 拍ごとの間隔（届いた数）"] };
   function every(r) {
     const rows = new Map(), add = (kind, key, label, t, v) => { const id = kind + "." + key, x = rows.get(id) || { id, when: SAID[kind][0], label: label || "意味の分からない値（" + key + "）", known: !!label, n: 0, min: Infinity, max: -Infinity, at: 0, last: null }; x.n++; x.min = Math.min(x.min, v); x.max = Math.max(x.max, v); if (t >= x.at) { x.at = t; x.last = v; } rows.set(id, x); };
     for (const [kind, [, names]] of Object.entries(SAID)) for (const [t, v] of Object.entries(r[kind] || {})) {
@@ -221,7 +227,7 @@
       else if (typeof names === "string") add(kind, kind, names, Number(t), v);
       else for (const [k, x] of Object.entries(v)) if (typeof x === "number" && !(kind === "sleep" && ["start", "end"].includes(k))) add(kind, k, names[k], Number(t), x);
     }
-    return [...rows.values()].map((x) => ({ ...x, clock: ["sleep.asleep", "sleep.wake", "sleep.bed", "sleep.rise", "sleep.prepare"].includes(x.id) }));
+    return [...rows.values()].map((x) => ({ ...x, clock: ["sleep.asleep", "sleep.wake", "sleep.bed", "sleep.rise", "sleep.prepare", "more.stStart"].includes(x.id) }));
   }
 
   // Shaping for live.html (the same form as tools/vital_bundle_build.py). Only measured values; what is missing is null or empty.

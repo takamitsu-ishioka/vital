@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ja"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>裏でも動くか</title>
+<style>body{margin:0;padding:18px;background:#0f1613;color:#e8f0eb;font:18px/1.6 sans-serif}h1{font-size:16px;margin:0 0 10px;color:#a9b8af}#do{font-size:24px;font-weight:700;line-height:1.5;margin:0 0 16px}button{width:100%;font-size:20px;padding:14px;border:0;border-radius:12px;background:#1f7a52;color:#fff;font-weight:700}
+#bpm{font-size:56px;font-weight:700;color:#ff8a80}#said{font-size:19px;font-weight:700;color:#ffd28a}table{width:100%;border-collapse:collapse;font-size:16px;margin-top:12px}td,th{border-bottom:1px solid #3d5247;padding:5px 4px;text-align:right}td:first-child,th:first-child,td:nth-child(2),th:nth-child(2){text-align:left}.bad{color:#ff8a80}[hidden]{display:none}</style>
+</head><body>
+<h1>裏に回しても心拍が届くか</h1>
+<p id="do"></p>
+<button id="go">開きました</button>
+<div id="bpm">--</div><div id="said"></div>
+<table><thead><tr><th>時刻</th><th>状態</th><th>心拍</th><th>時計</th><th>通信</th></tr></thead><tbody id="rows"></tbody></table>
+<p>1 分ごとの回数です。時計と通信は、30 前後なら正常です。</p>
+<script>
+"use strict";
+// Counts, minute by minute, what still works: heart rates that come, a timer of 2 seconds, and answers from the server.
+const el = (i) => document.getElementById(i), WHERE = { front: "表", back: "裏", dark: "消灯" };
+let where = "front", rows = [], last = 0, on = false; const longest = { front: 0, back: 0, dark: 0 };
+const row = () => { const t = new Date().toTimeString().slice(0, 5); if (!rows.length || rows[0].t !== t) rows.unshift({ t, w: new Set(), beat: 0, tick: 0, net: 0 }); rows[0].w.add(WHERE[where]); return rows[0]; };
+const quiet = () => { if (on && last) longest[where] = Math.max(longest[where], Date.now() - last); };
+function draw() {
+  el("rows").replaceChildren(...rows.slice(0, 60).map((r) => { const tr = document.createElement("tr"); for (const x of [r.t, [...r.w].join("・"), r.beat, r.tick, r.net]) { const td = document.createElement("td"); td.textContent = x; if (x === 0) td.className = "bad"; tr.append(td); } return tr; }));
+  if (on) el("said").textContent = "心拍が途切れた最長: " + Object.entries(longest).map(([k, v]) => WHERE[k] + " " + (v / 1000).toFixed(0) + " 秒").join("、");
+}
+__band.onPlace((p) => { quiet(); if (on && where !== "front") spent[where] += Date.now() - left; left = Date.now(); where = p; if (on) row(); next(); });
+setInterval(async () => { if (!on) return; row().tick++; quiet(); draw(); try { await fetch("box/" + "0".repeat(32), { cache: "no-store" }); row().net++; } catch (e) { /* counted by its absence */ } }, 2000);
+// One thing to do at a time. The page sees by itself when it is done, and says the next.
+const spent = { back: 0, dark: 0 }; let left = 0;
+function next() {
+  el("do").textContent = !linked && !rows.length ? "バンドの「設定」で、心拍数の共有の画面を開いてください"
+    : !linked ? "切れました。バンドで心拍数の共有の画面を開いてください" : !on ? "バンドで心拍数の共有の画面が開いているか、見てください"
+    : spent.back < 150000 ? "「すべてクリア」でアプリを消し、3 分ほどしたら、また開いてください"
+    : spent.dark < 150000 ? "スマホの画面を消し、3 分ほどしたら、また開いてください" : "終わりです。この画面の写真を送ってください";
+}
+// What is going on now, with the seconds moving. The button is there only when it can be pressed.
+let doing = "", since = 0, linked = false;
+const busy = (text) => { doing = text; since = Date.now(); el("go").hidden = !!text; next(); if (text) el("said").textContent = text; };
+setInterval(() => { if (doing) el("said").textContent = doing + "… " + Math.floor((Date.now() - since) / 1000) + " 秒"; }, 1000);
+const pause = (ms) => new Promise((ok) => setTimeout(ok, ms));
+async function connect(d) { // the first tries often fail
+  for (let n = 1; ; n++) {
+    busy("つないでいます（" + n + " 回目、10 回まで）。バンドの画面を点けて、近くに置いてください");
+    try { return await Promise.race([d.gatt.connect(), pause(12000).then(() => { throw new Error("12 秒でつながらない"); })]); }
+    catch (e) { d.gatt.disconnect(); if (n === 10) throw e; await pause(2000); }
+  }
+}
+el("go").onclick = async () => {
+  busy("バンドを探しています");
+  try {
+    const d = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: "HUAWEI" }, { services: ["heart_rate"] }] });
+    d.addEventListener("gattserverdisconnected", () => { quiet(); if (!on && !linked) return; const now = new Date().toTimeString().slice(0, 8), text = on ? el("said").textContent + "。" + now + " に切れた" : "心拍が来ないまま、" + now + " に切れました"; on = linked = false; busy(""); el("said").textContent = text; });
+    const c = await (await (await connect(d)).getPrimaryService("heart_rate")).getCharacteristic("heart_rate_measurement");
+    c.addEventListener("characteristicvaluechanged", (e) => { const v = e.target.value, n = v.getUint8(0) & 1 ? v.getUint16(1, true) : v.getUint8(1); quiet(); last = Date.now(); if (!on) { on = true; next(); } doing = ""; row().beat++; el("bpm").textContent = "♥ " + n; });
+    linked = true; await c.startNotifications(); if (!on) busy("つながりました。心拍を待っています");
+  } catch (e) { busy(""); el("said").textContent = "うまくいきません: " + e.message; }
+};
+next();
+</script></body></html>

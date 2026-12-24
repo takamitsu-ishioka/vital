@@ -5,7 +5,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VITAL — 医院の画面</title>
+<title>JibunDevVital — 医院の画面</title>
 <style>
 :root{--ink:#17221d;--soft:#5a6b62;--line:#d7dfda;--bg:#f3f6f4;--card:#fff;--go:#0b6b46;--high:#b3261e;--highbg:#fdeceA;--mid:#8a5a00;--midbg:#fdf3dc;--none:#40536b;--nonebg:#e8eef6}
 *{box-sizing:border-box}
@@ -48,16 +48,16 @@ dialog{width:min(520px,94vw);padding:20px 24px;border:1px solid var(--line);bord
 </style>
 </head>
 <body>
-<header><b>VITAL 医院の画面</b><time id="clock"></time></header>
+<header><b>JibunDevVital 医院の画面</b><time id="clock"></time></header>
 <main id="main"></main>
 <dialog id="box" aria-label="編集"></dialog>
 <dialog id="qrbox" aria-label="QR コード"></dialog>
 <input id="file" type="file" hidden>
 <script src="huawei.js?v=15"></script>
-<script src="records.js?v=23"></script>
-<script src="clinic.js?v=16"></script>
-<script src="box.js?v=4"></script>
-<script src="inbox.js?v=6"></script>
+<script src="records.js?v=24"></script>
+<script src="clinic.js?v=17"></script>
+<script src="box.js?v=5"></script>
+<script src="inbox.js?v=7"></script>
 <script src="qr.js?v=2"></script>
 <script>
 "use strict";
@@ -145,7 +145,7 @@ let news = { ids: [], said: "", at: 0 }; // kept for 15 seconds, so that a redra
 function list(said = "") {
   const lit = Date.now() - news.at < 15000 ? news.ids : []; if (lit.length) said ||= news.said;
   const r = rows(), look = r.filter(FILTER.look[1]).length, shown = r.filter((p) => FILTER[only][1](p) && p.name.replace(/\s/g, "").includes(word.replace(/\s/g, "")));
-  document.title = "VITAL — 医院の画面"; window.name = "vital-list"; // live.html comes back to this tab
+  document.title = "JibunDevVital — 医院の画面"; window.name = "vital-list"; // live.html comes back to this tab
   main.innerHTML = `<h1>${look ? `確認が要る患者さんは ${look} 人です` : "確認が要る患者さんは、いまはいません"}</h1>
     <div class="bar">${Object.entries(FILTER).map(([k, [name, f]]) => `<button data-only="${k}" aria-pressed="${k === only}">${name} ${r.filter(f).length}</button>`).join("")}<input id="word" type="search" placeholder="名前で探す" aria-label="名前で探す" value="${esc(word)}"><button id="add" class="go" aria-label="患者さんを追加" title="患者さんを追加">＋</button></div>
     <p id="watch" class="watch">${watching()}</p>

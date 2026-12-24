@@ -1,7 +1,21 @@
-# vital  
+# JibunDevVital  
+
+> [!IMPORTANT]  
+> **Where responsibility ends**  
+> **All of JibunDevVital is a reference implementation.**  
+> The server, the phones and the clinic's PC are set up and run by its users (clinics) themselves.  
+> vital.jibundev.starship.jp is a sample. Do not use it for patients' real records.  
+>
+> - Change it freely (within AGPL-3.0).  
+> - Bugs in the reference implementation, and ideas for improving it, are welcome as [issues](https://github.com/takamitsu-ishioka/vital/issues). There is no guarantee that they will be acted on.  
+> - 9,800 yen, if it has proved useful to you. Payments are accepted from 2027-04-01.  
+
+**Not sure you could make or improve it yourself? That is fine.** Tell me what you would like it to do, and I, the author, will help. Estimates are free. → [Services and contact](https://jibundev.starship.jp/services.en.html)  
+
+"vital" for short.  
 
 Turns the heart rate from a wristband into a graph that flows before your eyes.  
-One of the "working product samples" made with JibunDev (a demo, not a medical device).  
+One of the things made with JibunDev (JibunDev, the onion, is the maker; this is what it made). To be bundled with JibunDev as an example (a demo, not a medical device).  
 
 ## Policy: a reference implementation  
 
@@ -12,7 +26,9 @@ This is a reference implementation. It has only the minimum; whatever more a use
 - Included: the heart rate of this moment, on the clinic's screen only while the patient chooses to show it (a second box with the same keys, overwritten every 2 seconds, never kept on the PC). Otherwise the clinic sees the records that have arrived  
 - Not included: login, monitoring, emergency alerts. Records arrive about once a day, to look back on at the next visit  
 - Every value read from the band goes through to the clinic's screen and the file, under its number if nobody knows what it means  
-- Where responsibility ends: vital provides the way to read the band's records, and the pages. How the band itself is operated, what it shows and how well it measures are its maker's  
+- The minute measured by 「脈のリズムを測る」 (rhythm of the pulse) also gives a first stress score, with which the band is told to measure stress by itself from then on (`web/stress.js`). The score is the maker's idea, not a diagnosis  
+- The pages show only what was counted. They never name a disease; that is for people to say  
+- How the band itself is operated, what it shows and how well it measures are its maker's  
 - There is no list of supported bands. What we know: it worked with one HUAWEI Band 11 on 2026-12-24. Whether to support another band is for the user (the clinic) to decide, and so is changing the program for it  
 - One page for each kind of user of the phone: band.html for the patient, band_dev.html for whoever changes this program (it shows the talk with the band, and sends nothing). They share only the talk itself, `web/link.js`  
 - To go on from here: "測った値をファイルに出す" on band_dev.html gives a JSON file to use anywhere. For its form, see `web/records.js`  
@@ -70,9 +86,13 @@ Put the pages on a server: `tools/vital_server_setup.sh jibundev-vital vital.jib
 | tools/vital_sample_extract.sh | Extracts heart rate, SpO2, and steps from the DB minute by minute (tsv / json) |  
 | tools/vital_alert_check.sh | Picks out the intervals where the heart rate stayed outside the band |  
 | tools/vital_page_build.sh | Creates a page with a graph of the records (a single page with no scripts or external files) |  
-| tools/vital_server_setup.sh | Puts web/ on a server and serves it over https with Caddy (idempotent). |
+| tools/vital_server_setup.sh | Puts web/ on a server and serves it over https with Caddy (idempotent). |  
+| tools/vital_tests_run.sh | Runs every test (the Node ones at the same time, the whole way in real Chrome by itself) |  
+| tools/vital_web_deploy.sh | Puts only the changed files of web/ on the server. Waits for "yes", keeps a copy of the old ones, then compares every file as served |  
+| tools/vital_app_handover.sh | Builds the Android app (a trial so far), waits for "yes", and puts it in a folder that the phone can see |  
+| tools/vital_map_build.sh | Draws the map of the whole and of who is responsible for what (SVG). The list of parts is read from the implementation |  
 
 ## License  
 
 AGPL-3.0 (`LICENSE`). Use it, change it, make money with it. If you hand out a changed version, or let people use it over a network, show them its source on the same terms.  
-How to talk with the band (`web/huawei.js`, `web/hichain.js`, `web/link.js`, `web/records.js`) was written by reading the source of [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge) (AGPL-3.0).  
+How to talk with the band (`web/huawei.js`, `web/hichain.js`, `web/link.js`, `web/records.js`, `web/stress.js`) was written by reading the source of [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge) (AGPL-3.0).  

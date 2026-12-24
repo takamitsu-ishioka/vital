@@ -20,7 +20,7 @@ const files = {
   sequence_data: H.concat(new Uint8Array(32),
     sleep(M0, [[30, 1], [40, 3], [20, 2], [0, 1]], [[700013786, 1, H.u32(1)], [700013245, 1, H.u32(81)], [700013340, 6, f64(91)], [700013878, 1, H.u32(42)], [700013436, 1, H.unhex("bf800000")]]),
     sleep(M0 + 3 * 3600, [[60, 1], [5, 4], [50, 3]], [[700013786, 1, H.u32(1)], [700013245, 1, H.u32(77)], [700013635, 1, H.u32(1)]])),
-  "rrisqi_data.bin": (() => { const b = new Uint8Array(48 + 66), v = new DataView(b.buffer); v.setUint16(10, 3); v.setUint32(48, M0); v.setUint32(52, M0 + 60); b[60] = 37; return b; })(),
+  "rrisqi_data.bin": (() => { const b = new Uint8Array(48 + 66), v = new DataView(b.buffer); v.setUint16(10, 3); v.setUint32(48, M0); v.setUint32(52, M0 + 60); b[60] = 37; b[61] = 2; v.setFloat32(66 + 4 * 4, 32.5); return b; })(),
 };
 const minutes = [ // each: seconds from M0, body
   [[0, "42 0010 3c"], [1, "c0 03 3a 61 37"], [2, "0e 0064 1388 0046"]], // steps 16 + hr 60; hr 58 + SpO2 97 + resting 55; steps, calories, metres
@@ -34,7 +34,7 @@ function store(send, room = 100) {
       const n = H.readUint(H.tlvGet(H.tlvDecode(g(0x81)), 2));
       return T([[0x81, T([[2, H.u16(n)], [3, H.u32(M0 + n * 3600)], ...minutes[n].map(([k, x]) => [0x84, T([[5, B(k)], [6, H.unhex(x)]])])])]]);
     }
-    if (service === 0x19 && command === 1) { if (g(1)[0] === 3) for (const l of [[[800, 1], [810, 1]], [[1200, 2], [0, 0]]]) send(0x19, 5, T([[0x82, T(l.map(([ms, q]) => [0x83, T([[4, H.u16(ms)], [5, B(q)]])]))]])); return null; }
+    if (service === 0x19 && command === 1) { if (g(1)[0] === 3) for (const l of store.beats || [[[800, 1], [810, 1]], [[1200, 2], [0, 0]]]) send(0x19, 5, T([[0x82, T(l.map(([ms, q]) => [0x83, T([[4, H.u16(ms)], [5, B(q)]])]))]])); return null; }
     if (service === 0x2c && command === 1) { const n = new TextDecoder().decode(g(1)); return T([[1, g(1)], [2, g(2)], [3, B(7)], [4, H.u32((store.now = files[n]).length)]]); }
     if (service === 0x2c && command === 3) return T([[1, B(7)], [2, B(3)], [3, H.u16(40)], [4, H.u32(room)], [5, B(1)]]);
     if (service === 0x2c && command === 4) { const at = H.readUint(g(2)), n = H.readUint(g(3)); assert.ok(n <= room); for (let i = at; i < at + n; i += 40) send(0x2c, 5, H.concat(B(7), H.u32(i), B(0), store.now.slice(i, Math.min(i + 40, at + n))), true); return null; }
@@ -68,6 +68,7 @@ if (require.main === module) (async () => {
   assert.equal(b.night.score, 77); assert.deepEqual(b.night.hr, [58, 60]); assert.deepEqual(b.night.spo2, [91, 97]); assert.deepEqual(b.night.breath, [null, null]);
   assert.equal(b.night.stages[0][0], M0 * 1000);
   assert.equal(b.day.steps_total, 116); assert.equal(b.day.calories, 5); assert.equal(b.day.resting_hr, 55); assert.deepEqual(b.day.stress, [[(M0 + 60) * 1000, 37]]);
+  { const m = r.more[(M0 + 60) * 1000]; assert.deepEqual([m.stStart, m.stLevel, m.st5, m.st12], [M0 * 1000, 2, 32.5, 0]); assert.ok(R.every(r).filter((x) => x.id.startsWith("more.st")).every((x) => x.known || /1[12]$/.test(x.id))); assert.equal(Object.keys(m).length, 19); }
   assert.equal(b.week.length, 7); assert.equal(b.now.temp, null);
   { // A nap: asleep, but no stage and no score. It must not pass for light sleep, and the clinic must accept it.
     const n = R.parseSleep(H.concat(new Uint8Array(32), sleep(M0, [[30, 5]], []), sleep(M0 + 1920, [[63, 5]], [])), true), sl = Object.fromEntries(n.map((x) => [x.start, x])), day = { minutes: { [M0 * 1000]: { hr: 70 } }, sleep: sl, stress: {}, hrv: {} }, v = R.bundle({ ...R.load(ls), ...day }, NOW).night;

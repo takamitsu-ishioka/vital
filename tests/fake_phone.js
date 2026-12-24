@@ -1,7 +1,7 @@
 /* A pretend phone (page elements, storage, Web Bluetooth) with a pretend band behind it. Used by band_page.js and band_dev_page.js. */
 "use strict";
 const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
-const H = require("../web/huawei.js"); require("../web/hichain.js"); require("../web/records.js"); require("../web/link.js");
+const H = require("../web/huawei.js"); require("../web/hichain.js"); require("../web/records.js"); require("../web/link.js"); require("../web/stress.js");
 const { band } = require("./huawei_hichain.js");
 const b = band(Uint8Array.of(1, 2, 3, 4, 5, 6)), els = {}, lines = [], asked = [];
 const el = () => ({ append(x) { lines.push(x.textContent); }, textContent: "", disabled: false });

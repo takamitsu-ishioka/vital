@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VITAL — バンドの記録を病院に送る</title>
+<title>JibunDevVital — バンドの記録を病院に送る</title>
 <style>
 body{margin:0;background:#101614;color:#e6efe9;font:15px/1.6 system-ui,sans-serif}
 main{max-width:760px;margin:auto;padding:16px}
@@ -11,7 +11,7 @@ h1{font-size:20px;margin:4px 0 8px}
 p{color:#a9b8af;margin:4px 0 12px}
 button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #3d5247;background:#1d2a24;color:#e6efe9;margin:0 8px 8px 0}
 button:disabled{opacity:.4}
-#go:disabled,.asking #go,.asking #now,.asking #clinic,#now.done~#go{display:none!important}details{margin:28px 0;color:#a9b8af}summary{cursor:pointer;padding:6px 0}#go,#again,#beat,#show,#unshow{width:100%;font-size:20px;padding:14px 22px;background:#1f7a52;font-weight:700}
+#go:disabled,#now.busy~#want,.asking #go,.asking #want,.asking #now,.asking #clinic,#now.done~#go:not(.more){display:none!important}details{margin:28px 0;color:#a9b8af}summary{cursor:pointer;padding:6px 0}#go,#again,#beat,#want,#next,#unshow{width:100%;font-size:20px;padding:14px 22px;background:#1f7a52;font-weight:700}
 #now{margin:0 0 14px;padding:12px 16px;border-radius:12px;border:2px solid #3d5247;background:#16201b}#now b,#now span,#now small{display:block}#nowWho,#nowSec{font-size:14px;color:#a9b8af}#nowText{font-size:20px;font-weight:700}#nowNext{font-size:15px;color:#c9d6ce}
 #now.busy{border-color:#5aa9ff}#now.busy #nowWho::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:3px solid #5aa9ff;border-right-color:transparent;border-radius:50%;animation:turn 1s linear infinite}@keyframes turn{to{transform:rotate(1turn)}}
 #now.you{border-color:#ffd28a}#now.you #nowWho{color:#ffd28a}#now.show{border-color:#ff8a80}#now.show #nowText{font-size:44px;line-height:1.2}#now.done{border-color:#8fd6a8}#now.done #nowWho{color:#8fd6a8}#now.bad{border-color:#ff8a80}#now.bad #nowWho{color:#ff8a80}
@@ -23,7 +23,7 @@ section{margin:0 0 14px;padding:12px 16px;border:1px solid #3d5247;border-radius
 <main>
 <h1>バンドの記録を病院に送る</h1>
 <div id="now" class="you"><b><span id="nowWho" style="display:inline"></span> <span id="nowSec" style="display:inline;font-weight:400" aria-hidden="true"></span></b><span role="status"><span id="nowText"></span><small id="nowNext"></small></span></div>
-<button id="go" hidden>バンドにつなぐ</button><button id="again" class="main" hidden>もう一度送る</button><button id="beat" class="main" hidden>脈のリズムを測る（1 分）</button><button id="show" class="main" hidden>今の心拍を見せる</button><button id="unshow" class="main" hidden>見せるのをやめる</button>
+<button id="go" hidden>バンドにつなぐ</button><button id="again" class="main" hidden>もう一度送る</button><button id="beat" class="main" hidden>脈のリズムを測る（1 分）</button><button id="next" class="main" hidden>できた（次へ）</button><button id="stop" hidden>やめる</button><button id="want" class="main" hidden>今の心拍を見せる</button><button id="unshow" class="main" hidden>見せるのをやめる</button>
 <section id="ask" hidden><h2>病院に記録を送りますか？</h2>
 <p>送るもの: このバンドで、これから測る心拍・SpO2・歩数・距離・カロリー・睡眠・ストレス・気分・HRV・眠っている間の呼吸の乱れ。そのほか、バンドが記録したもの全部（意味の分からない値も含みます）。押したときだけ測る、脈のリズム。<br>送らないもの: 名前、これより前の記録。<br>暗号にして送るので、読めるのは QR コードを出した病院だけです。いつでもやめられます。やめると、その先は送りません。それまでに送った分は病院に残ります。</p>
 <p><b>急な異変を知らせるものではありません。</b>具合が悪いときは、待たずに病院へ電話してください。</p>
@@ -32,9 +32,10 @@ section{margin:0 0 14px;padding:12px 16px;border:1px solid #3d5247;border-radius
 </main>
 <script src="huawei.js?v=15"></script>
 <script src="hichain.js?v=15"></script>
-<script src="link.js?v=1"></script>
-<script src="records.js?v=23"></script>
-<script src="box.js?v=4"></script>
+<script src="link.js?v=7"></script>
+<script src="records.js?v=24"></script>
+<script src="stress.js?v=1"></script>
+<script src="box.js?v=5"></script>
 <script>
 "use strict";
 // For the patient only. What happened is kept in this phone, without the values; band_dev.html on the same phone can show it.
@@ -56,27 +57,28 @@ const PRESS = "「バンドにつなぐ」を押してください";
 let mustChoose = true;
 async function choosing() { mustChoose = !(await BandLink.known()); if (told.text === PRESS) ready(); }
 let beatNext = false; // the rhythm button was pressed after we had hung up: connect again and go straight to measuring
-async function go() {
-  const straight = beatNext; beatNext = false; el("beat").hidden = true; el("go").hidden = false; el("go").disabled = true; let s = null;
+let working = false, job = Promise.resolve(), leave = () => {}; // what is going on with the band, and how to end its offer of the rhythm
+function go() { return (job = work()); }
+async function work() {
+  const straight = beatNext; beatNext = false; working = true; el("go").className = ""; el("want").hidden = true; el("beat").hidden = true; el("go").hidden = false; el("go").disabled = true; let s = null;
   try {
-    s = await BandLink.open({ log, tell });
-    if (s.broadcasting) return await showNow(s.gatt, s.cutOff);
+    s = await atTheClock(); if (!s) return tell("done", "読まずに終わりました", "このページは閉じてかまいません");
     await read(s);
     // The records are with the clinic. While we are still connected, the rhythm of the pulse can be measured, if the patient likes.
     if (!s.lost && told.kind === "done" && s.does(0x19, 1)) {
       s.over = true; const R = window.BandRecords, CLOSE = "このページは閉じてかまいません", HOW = "1 分、腕を机に置いて動かさずにいます"; let yes = straight;
       if (!yes) {
         const press = new Promise((ok) => { el("beat").onclick = () => ok(true); });
-        tell("done", told.text, CLOSE + "。脈のリズムも測れます。" + HOW); el("go").hidden = true; el("beat").hidden = false;
-        yes = await Promise.race([press, s.cutOff, new Promise((ok) => setTimeout(() => ok(false), R.BEATS.offer))]);
+        tell("done", told.text, CLOSE + "。脈のリズムも測れます。" + HOW); el("go").hidden = true; el("beat").hidden = false; offerShow(true);
+        yes = await Promise.race([press, s.cutOff, new Promise((ok) => { leave = () => ok(false); }), new Promise((ok) => setTimeout(() => ok(false), R.BEATS.offer))]);
       }
       if (yes) {
-        el("beat").hidden = el("go").hidden = true;
+        el("beat").hidden = el("go").hidden = el("want").hidden = true;
         tell("busy", "脈のリズムを測っています（1 分）", "腕を机に置いて、動かさないでください。画面はこのままで"); const t = Date.now(), beats = await R.readBeats(s.io, s.cutOff), r = R.rhythm(beats), q = {}; for (const [, x] of beats) q[x] = (q[x] || 0) + 1;
         log("1 拍ごとの間隔: " + beats.length + " 件（使える " + r.good + " 件、質の値 " + JSON.stringify(q) + "）", beats.length ? "ok" : "bad"); // counts only
         if (s.lost) tell("bad", "途中でバンドと切れました。記録は病院に送ってあります", "バンドを近くに置いて、もう一度「脈のリズムを測る」を押してください");
         else if (!r.good) tell("bad", "脈を読み取れませんでした。記録は病院に送ってあります", "バンドを手首にぴったり着けて、もう一度「脈のリズムを測る」を押してください");
-        else { const all = R.load(localStorage); all.beats[t] = beats; localStorage.setItem(R.KEY, JSON.stringify(all)); if (await send() && told.kind === "done") tell("done", "脈のリズムも、病院に送りました", CLOSE + "。もう一度測ることもできます。" + HOW); }
+        else { const all = R.load(localStorage); all.beats[t] = beats; localStorage.setItem(R.KEY, JSON.stringify(all)); const auto = await stress(s, beats); if (await send() && told.kind === "done") tell("done", "脈のリズムも、病院に送りました", (auto ? "これからは、ストレスもバンドが自動で測ります。" : "") + CLOSE + "。もう一度測ることもできます。" + HOW); }
       }
       // The button stays, however long the patient is away: from here on it connects again by itself.
       if (el("again").hidden !== false) { el("go").hidden = true; el("beat").onclick = () => { beatNext = true; return go(); }; el("beat").hidden = false; }
@@ -85,8 +87,63 @@ async function go() {
     if (s) { log("失敗: " + e.name + ": " + e.message); BandLink.forget(); } // link.js has told the rest
     if (e.name === "NotFoundError") tell("you", "バンドが選ばれませんでした。もう一度「バンドにつなぐ」を押してください", "一覧に出ないときは、バンドの画面を点けて、スマホの Bluetooth がオンかを確かめてください");
     else if (e.name === "Unsupported") tell("bad", "このバンドには対応していません", "やり直しても同じです。病院に伝えてください"); // whether to support it, and the work, are the clinic's
-    else tell("bad", "バンドとうまく話せませんでした", "バンドの画面を点けて近くに置き、もう一度「バンドにつなぐ」を押してください");
-  } finally { if (s) s.close(); el("go").disabled = false; choosing(); }
+    else tell("bad", "バンドとうまく話せませんでした", "バンドを時計の画面にして近くに置き、もう一度「バンドにつなぐ」を押してください");
+  } finally { if (s) s.close(); el("go").disabled = false; working = false; choosing(); offerShow(); }
+}
+// The ways about the band's own screens, as a HUAWEI Band 11 has them (seen on 2026-12-24); one thing at a time. We cannot see its screen, so the wearer
+// says "next". Whoever knows the way need not press it: the moment the band is ready, we go on.
+const TO_SHARE = ["バンドを時計の画面にして、横のボタンを押してください", "バンドで、歯車の印（設定）をタップしてください", "バンドの画面を下へ送り、「心拍数データの送信」をタップしてください", "バンドで、下の青い ✓ をタップしてください"];
+const TO_CLOCK = ["バンドの横のボタンを押してください", "バンドで、青い ✓ をタップしてください", "もう一度、バンドの横のボタンを押して、時計の画面にしてください"];
+function guide(way, why) {
+  let at = 0, found = ""; const show = (note = found) => { found = note; el("next").hidden = at === way.length - 1; tell("you", way[at], why + (note ? "。" + note : "")); };
+  el("next").onclick = () => { at++; show(); }; return { show };
+}
+// The band does not talk to us while it shares the heart rate. Then we say how to end that, wait, and go on by ourselves.
+const RETRY = { rest: 3000 };
+async function atTheClock() {
+  let again = null, way = null, over = false, stopped; const stop = new Promise((ok) => { stopped = () => { over = true; ok(); }; });
+  try {
+    for (;;) {
+      let s = null;
+      try { const p = BandLink.open({ log, again, tell: (kind, text, next, step) => { if (over || (again && step === 1)) return; if (again) el("stop").hidden = el("next").hidden = true; tell(kind, text, next, step); } });
+        p.then((x) => { if (over) x.close(); }, () => {}); s = await Promise.race([p, stop.then(() => null)]); }
+      catch (e) { if (over) return null; if (!e.screen) throw e; again = e.device; log("バンドが返事をしない: " + e.message); }
+      if (s && !s.broadcasting && !over) return s;
+      if (s) { again = s.device; s.close(); } else again.gatt.disconnect();
+      if (over) return null;
+      if (!way) { way = guide(TO_CLOCK, "バンドは、心拍数を送信している間、記録を渡しません。終えると、自動で続けます"); } way.show(); el("stop").hidden = false; el("stop").onclick = stopped; el("go").hidden = true;
+      await Promise.race([stop, new Promise((ok) => setTimeout(ok, RETRY.rest))]); if (over) return null;
+    }
+  } finally { el("stop").hidden = el("next").hidden = true; el("go").hidden = false; if (over) el("go").className = "more"; }
+}
+// "Show my heart rate" is always there when nothing else is going on. It never reads records and never measures: it only waits for the band to share.
+function offerShow(now = !working) { el("want").hidden = !now || noBand || !paired() || !!paired().until; }
+async function want() {
+  leave(); await job; working = true; let s = null, stopped; const stop = new Promise((ok) => { stopped = ok; });
+  for (const i of ["go", "beat", "again", "want"]) el(i).hidden = true;
+  el("stop").hidden = false; el("stop").onclick = () => stopped(); // not "stop showing": nothing is shown yet
+  // Look first: the band may be sharing already, and the way to that screen would then lead out of it.
+  let way = null; tell("busy", "バンドを確かめています", "すでに心拍数を送信していれば、このまま病院に見せ始めます");
+  const note = (text, why) => {
+    if (!way && why === "clock") way = guide(TO_SHARE, "送信が始まると、自動で病院に見せ始めます");
+    if (way) way.show(text);
+    else if (why === "screen") tell("you", "バンドを腕に着けて、心拍の数字が出るのを待ってください", "数字が出ると、自動で病院に見せ始めます。" + text);
+    else tell("you", "バンドの画面を点けて、スマホに近づけてください", "つながると、自動で続けます。" + text);
+  };
+  try {
+    s = await BandLink.live({ log, stop, note }); el("stop").hidden = el("next").hidden = true;
+    if (s) await showNow(s.gatt, s.cutOff); else tell("done", "見せずに終わりました", "このページは閉じてかまいません");
+  } catch (e) {
+    log("見せる: " + e.name + ": " + e.message); el("stop").hidden = el("next").hidden = true;
+    if (e.name === "NotFoundError") tell("you", "バンドが選ばれませんでした。もう一度「今の心拍を見せる」を押してください", "一覧に出ないときは、バンドの画面を点けて、スマホの Bluetooth がオンかを確かめてください");
+    else tell("bad", "バンドとうまく話せませんでした", "バンドを近くに置き、もう一度「今の心拍を見せる」を押してください");
+  } finally { if (s) s.close(); working = false; el("go").className = "more"; el("go").hidden = !paired(); offerShow(); }
+}
+// The same minute of beats gives the band what it needs to measure stress by itself from now on. Saying it again only gives it a newer start.
+async function stress(s, beats) {
+  if (!s.does(0x20, 9)) return false;
+  const one = window.BandStress.first(beats); if (!one) { log("ストレスの自動測定: この 1 分からは始められない（拍が足りないか、ばらつきが範囲の外）", "bad"); return false; }
+  try { await window.BandStress.turnOn(s, one); log("ストレスの自動測定: 始めるように伝えた（返事は来ない）", "ok"); return true; } catch (e) { log("ストレスの自動測定: " + e.message, "bad"); return false; }
 }
 // What the band has stored so far, then to the clinic. The log gets only counts, never the values.
 async function read(s) {
@@ -101,24 +158,21 @@ async function showNow(gatt, cutOff) {
   const c = paired(), box = await window.Box.aside(c.key), s = [], press = (i) => new Promise((ok) => { el(i).hidden = false; el(i).onclick = () => ok(true); });
   let since = 0, note = ""; const face = () => { if (since) tell("show", s.length ? "♥ " + s[s.length - 1][1] : "♥ --", note); };
   await BandLink.pulse(gatt, (n) => { s.push([Date.now(), n]); if (s.length > 125) s.shift(); face(); });
-  tell("you", "今の心拍を、病院に見せますか？", "見せ始めると、「やめる」を押すまで病院で見えます");
-  const yes = await Promise.race([press("show"), cutOff]); el("show").hidden = true;
-  if (!yes) return tell("done", "見せずに終わりました", "このページは閉じてかまいません");
   since = Date.now(); let on = true, how = "ok"; face(); const stop = Promise.race([press("unshow"), cutOff]).then(() => { on = false; });
   const tellClinic = async (will, live) => window.Box.put(box, (await window.Box.letter(c.sign, box.id, will, { live })).text);
   while (on && how !== "gone") {
     const fresh = s.length && Date.now() - s[s.length - 1][0] < 10000;
-    try { if (fresh) how = await tellClinic({ since }, s.filter(([t]) => t >= since)); note = fresh ? "この画面を開いたままにしてください。ほかの画面にすると、病院では途切れます" : "バンドから心拍が来ていません。腕に着けているか、確かめてください"; } catch (e) { note = "電波が弱く、病院に届いていません。自動でやり直しています"; }
+    try { if (fresh) how = await tellClinic({ since }, s.filter(([t]) => t >= since)); note = fresh ? (window.AndroidBand ? "ほかのアプリに切り替えても、画面を消しても、見せ続けます" : "この画面を開いたままにしてください。ほかの画面にすると、病院では途切れます") : "バンドから心拍が来ていません。腕に着けているか、確かめてください"; } catch (e) { note = "電波が弱く、病院に届いていません。自動でやり直しています"; }
     if (on) face(); await Promise.race([stop, new Promise((ok) => setTimeout(ok, 2000))]);
   }
   since = 0; el("unshow").hidden = true; if (how !== "gone") try { await tellClinic({ since: 1, until: Date.now() }, []); } catch (e) { /* the clinic notices the silence in 10 seconds */ }
-  tell("done", how === "gone" ? "病院が受け取りを終えました" : "見せるのを終わりました", "バンドを時計の画面に戻してください。このページは閉じてかまいません");
+  tell("done", how === "gone" ? "病院が受け取りを終えました" : "見せるのを終わりました", "バンドの送信は、バンドの横のボタンを押すと終えられます。このページは閉じてかまいません");
 }
 // Sending to the clinic. The invitation came in the QR code, after "#": the server never sees that part of an address.
 const CLINIC = "vital.clinic", el = (i) => document.getElementById(i);
 function paired() { try { return JSON.parse(localStorage.getItem(CLINIC)); } catch (e) { return null; } }
 function showClinic(text) {
-  const c = paired(); el("quit").hidden = !c; if (!c) return void (el("sent").textContent = "");
+  const c = paired(); offerShow(); el("quit").hidden = !c; if (!c) return void (el("sent").textContent = "");
   el("sent").textContent = text || (c.sent ? "最後に送った: " + new Date(c.sent).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "まだ送っていません");
 }
 const noBand = !navigator.bluetooth || !/Android/.test(navigator.userAgent); // the band belongs to the phone: a PC must not offer to take it
@@ -158,13 +212,13 @@ function arrive() {
     localStorage.setItem(CLINIC, JSON.stringify({ key: m[1], since: Date.now(), sent: 0, sign: await window.Box.newSigner() })); chosen(); if (await send() && paired()) ready(); };
 }
 function ready() {
-  el("beat").hidden = true; el("go").hidden = noBand || !paired();
+  el("beat").hidden = true; el("go").hidden = noBand || !paired(); offerShow();
   if (noBand) tell("you", "このページは、スマホ（Android の Chrome）で開いてください", "PC からはバンドにつなげません");
   else if (!paired()) tell("you", "病院の画面の QR コードを、スマホのカメラで読み取ってください", "読み取ると、このページが開き直して、次にすることが出ます");
   else tell("you", PRESS, mustChoose ? "次はバンドの名前が表示されます。つなぐバンドをタップしてください" : "バンドを近くに置いてください");
 }
 document.addEventListener?.("visibilitychange", () => { if (!document.hidden && told.kind === "done" && paired() && Date.now() - told.at > 600000) ready(); }); // the page left open since yesterday
-el("go").onclick = go;
+el("go").onclick = go; el("want").onclick = () => want();
 // The patient's own way out (JSON; the keys are times in ms).
 el("out").onclick = () => {
   const all = localStorage.getItem(window.BandRecords.KEY);

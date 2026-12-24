@@ -49,9 +49,9 @@ for (const h of Array.from({ length: 96 }, (_, i) => i / 4)) { // every quarter 
 }
 console.log("ok: live = list, rules, order, check marks, dummy and real people");
 
-{ // The rhythm: what was counted, then a question. Too few good beats: no question, and never "it is fine".
+{ // The rhythm: only what was counted, never the name of a disease. Too few good beats: nothing, and never "it is fine".
   const p = K.patients(NOW).find((x) => x.id === "DUMMY-09"), R = require("../web/records.js"), text = (x) => K.judge(x, NOW).reasons.map((r) => r.text).join();
-  assert.match(text(p), /7 回、大きくずれた。いつもの不整脈でしょうか？$/); assert.match(text({ ...p, why: "" }), /ずれた。不整脈でしょうか？$/);
+  assert.match(text(p), /7 回、大きくずれた$/); assert.match(text({ ...p, why: "" }), /ずれた$/);
   assert.equal(text({ ...p, beats: { sure: false, off: 9 } }), ""); assert.equal(text({ ...p, beats: { sure: true, off: 2 } }), "");
   const made = R.bundle(K.records(p, NOW), NOW).day.beats; assert.equal(made.off, 7); assert.ok(made.sure);
   const f = { minutes: { [NOW - 60000]: { hr: 70 } }, sleep: {}, beats: { [NOW - 50000]: [[800, 1], [810, 1]] } }; assert.deepEqual(K.readFile(JSON.stringify(f)).beats[NOW - 50000], [[800, 1], [810, 1]]); assert.throws(() => K.readFile(JSON.stringify({ ...f, beats: { [NOW]: ["<b>"] } })));

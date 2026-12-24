@@ -46,7 +46,7 @@
   const sign = async (signer, text) => b64(await S().sign(HOW, await S().importKey("jwk", signer, E, false, ["sign"]), enc.encode(text)));
   // will: { since, until } = "from then on" / "until then, no longer". It works forward only: until is the moment it was decided.
   async function letter(signer, id, will, data) {
-    const w = "vital will v1\n" + JSON.stringify({ box: id, since: will.since, until: will.until || null }), sent = Date.now(), d = "vital data v1\n" + JSON.stringify({ box: id, sent, ...data });
+    const w = "vital will v1\n" + JSON.stringify({ box: id, since: will.since, until: will.until || null }), sent = Math.max(Date.now(), (will.sent || 0) + 1), d = "vital data v1\n" + JSON.stringify({ box: id, sent, ...data });
     return { sent, text: JSON.stringify({ phone: phoneOf(signer), will: { text: w, sig: await sign(signer, w) }, data: { text: d, sig: await sign(signer, d) } }) };
   }
   async function readLetter(text, id) { // throws unless both are signed by the phone named in it, for this very box

@@ -27,27 +27,45 @@ async function pulse(gatt, use) {
   const hr = await (await gatt.getPrimaryService("heart_rate")).getCharacteristic("heart_rate_measurement");
   hr.addEventListener("characteristicvaluechanged", (ev) => { const v = ev.target.value, n = v.getUint8(0) & 1 ? v.getUint16(1, true) : v.getUint8(1); if (n) use(n); }); await hr.startNotifications();
 }
-const beating = (gatt) => Promise.race([new Promise((ok) => pulse(gatt, () => ok(true)).catch(() => ok(false))), new Promise((ok) => setTimeout(() => ok(false), 4000))]);
+const beating = (gatt, ms = 4000) => Promise.race([new Promise((ok) => pulse(gatt, () => ok(true)).catch(() => ok(false))), new Promise((ok) => setTimeout(() => ok(false), ms))]);
+const HOPE = { greet: 8000, listen: 12000, rest: 4000 };
+// Wait until the band gives the heart rate of this moment, however long its wearer takes to open that screen. Each try goes the way that is known
+// to work: greet the band first; no answer, but a pulse: it is sharing. note(text, why): what the last try found; why: "clock" (it answered: not sharing), "screen" (sharing, but no pulse yet) or "far" (not reached). stop: a promise; when it is kept, we give up.
+// -> what open() gives, or null when stopped.
+async function live({ log, note = () => {}, stop }) {
+  let over = false, again = null; stop.then(() => { over = true; });
+  try {
+    for (let n = 1; !over; n++) {
+      let s = null, found, why;
+      try { const p = open({ log, tell: () => {}, again, peek: true }); p.then((x) => { if (over) x.close(); }, () => {}); s = await Promise.race([p, stop.then(() => null)]); if (s && !over) return s; }
+      catch (e) { if (!e.device) throw e; again = e.device; why = e.clock ? "clock" : e.screen ? "screen" : "far"; found = e.clock ? "バンドは、まだ送信を始めていません" : e.screen ? "つながりましたが、心拍が来ません" : "バンドにつながりません（" + e.message + "）"; log("見せるのを待つ " + n + " 回目: " + found + "（" + e.message + "）"); }
+      if (again) again.gatt.disconnect(); if (over) break;
+      note("確かめた " + n + " 回目: " + found, why); await Promise.race([stop, new Promise((ok) => setTimeout(ok, HOPE.rest))]);
+    }
+    return null;
+  } finally { forget(false); }
+}
 // log(text, class): for the record. tell(kind, text, next, step): for the person. ended(): the link went away while nobody was working.
 // -> { gatt, broadcasting, lost, cutOff, io, does, more, ask, put, close() }. broadcasting: the heart rate only, our own talk stays unanswered.
-async function open({ log, tell, ended = () => {} }) {
+// again: the band of the last try, to go on with it. An error with .screen: the band was reached but did not answer (some other screen is open on it).
+async function open({ log, tell, ended = () => {}, again = null, peek = false }) { // peek: only greet; an answer is an error with .clock
   let link0 = null, cut = () => {}; const s = { lost: false, over: false, ready: false, broadcasting: false, cutOff: new Promise((ok) => { cut = () => ok(false); }), close() { s.over = true; if (link0) link0.gatt.disconnect(); } };
   try {
-    log("バンドを探しています…"); const kept1 = await known();
+    log("バンドを探しています…"); const kept1 = again || await known();
     if (!kept1) tell("you", "つなぐバンドをタップして、「ペア設定」をタップしてください", "出てこないときは、バンドの画面を点けて少し待ちます", 1);
     const device = kept1 || await navigator.bluetooth.requestDevice({
       filters: [{ namePrefix: "HUAWEI" }, { services: [H.SERVICE] }],
       optionalServices: [H.SERVICE, "heart_rate", "device_information", "battery_service"]
     });
-    log("見つけた: " + device.name + (kept1 ? "（前に選んだバンド）" : "")); tell("busy", "バンドにつないでいます", NEAR, 1); link0 = device;
+    log("見つけた: " + device.name + (kept1 ? "（前に選んだバンド）" : "")); tell("busy", "バンドにつないでいます", NEAR, 1); link0 = s.device = device;
     addEventListener("pagehide", () => device.gatt.disconnect());
     let gatt;
     for (let n = 1; !gatt; n++) {
       try {
-        gatt = await Promise.race([device.gatt.connect(), new Promise((_, ng) => setTimeout(() => ng(new Error("10 秒でつながらない")), 10000))]);
+        gatt = await Promise.race([device.gatt.connect(), new Promise((_, ng) => setTimeout(() => ng(new Error("時間内につながらない")), root.AndroidBand ? 25000 : 10000))]);
       } catch (e) {
         device.gatt.disconnect();
-        if (n === (kept1 ? 2 : 5)) { forgetful = !!kept1; throw e; }
+        if (n === (kept1 ? 2 : 5)) { forgetful = !!kept1; throw Object.assign(e, { device }); }
         log("つながらない（" + n + " 回目）: " + e.message + "。3 秒おいてやり直す。バンドの画面を点けておいてください", "bad"); tell("busy", "つながらないので、やり直しています（" + (n + 1) + " 回目。" + (kept1 ? 2 : 5) + " 回まで）", "バンドの画面を点けて、スマホに近づけてください", 1);
         await new Promise((ok) => setTimeout(ok, 3000));
       }
@@ -111,10 +129,11 @@ async function open({ log, tell, ended = () => {} }) {
     // While the band's "broadcast" screen is open it calls itself "Band HR", gives the heart rate, and leaves our own talk unanswered.
     // So the band itself says what is wanted: records to send, or the heart rate of this moment to show.
     const broadcasting = () => { s.broadcasting = s.ready = true; return s; };
-    if (/Band HR/i.test(device.name)) return broadcasting();
+    if (!again && /Band HR/i.test(device.name)) return broadcasting();
     let hello;
-    try { hello = await request(1, 1, H.tlvEncode([[1, none], [2, none], [3, none], [4, none]]), 8000); }
-    catch (e) { if (kept1 && !s.lost && await beating(gatt)) return broadcasting(); throw e; } // a remembered band keeps its old name
+    try { hello = await request(1, 1, H.tlvEncode([[1, none], [2, none], [3, none], [4, none]]), HOPE.greet); }
+    catch (e) { if (kept1 && !s.lost && await beating(gatt, peek ? HOPE.listen : 4000)) return broadcasting(); throw Object.assign(e, { screen: true, device }); } // a remembered band keeps its old name
+    if (peek) throw Object.assign(new Error("返事をした"), { clock: true, device });
     const lp = explainLinkParams(hello);
     log("認証の版 " + lp.authVersion + "、supportType " + lp.deviceSupportType);
     link.slice = lp.sliceSize || link.slice; link.mtu = Math.min(lp.mtu || link.mtu, 512);
@@ -192,7 +211,7 @@ async function open({ log, tell, ended = () => {} }) {
     for (const [what, c, v] of [["睡眠を詳しく記録する", 0x16, B(1)], ["心拍を自動で測る", 0x17, B(1)], ["SpO2 を自動で測る", 0x24, B(1)], ["安静時の心拍を知らせる", 0x23, H.u32(1)]])
       if (does(7, c)) await ask(what, 7, c, H.tlvEncode([[1, v]]));
     return Object.assign(s, { ready: true, does, more, ask, put, io: { request, put, on: (n, f) => (f ? hooks.set(n, f) : hooks.delete(n)) } });
-  } catch (e) { log("失敗: " + e.name + ": " + e.message, "bad"); if (link0) forgetful = true; s.close(); throw e; }
+  } catch (e) { log("失敗: " + e.name + ": " + e.message, "bad"); if (link0) { forgetful = true; e.device = link0; } s.close(); throw e; }
 }
-root.BandLink = { open, known, forget, pulse, NEAR };
+root.BandLink = { open, live, HOPE, known, forget, pulse, NEAR };
 })(typeof globalThis !== "undefined" ? globalThis : this);

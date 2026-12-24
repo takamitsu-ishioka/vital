@@ -80,6 +80,7 @@ Put the pages on a server: `tools/vital_server_setup.sh jibundev-vital vital.jib
 | Tool | What it does |  
 |---|---|  
 | web/live.html | 5 screens (Now, Last night, 1 day, 1 week, Chart paper). Chart paper lays out 7 days along a single vertical time axis, and all values are read at the center line. Now receives the heart rate from the band every second, shows it as a flowing graph, and alerts you when it stays outside the band for 10 seconds. The other screens draw the records read from the band. Tapping a secondary number makes it the main graph |  
+| web/index.html | Sends whoever typed only the name of the server on to the screen for doctors and nurses |
 | web/clinic.html, clinic.js | The screen for doctors and nurses: a list of people (who to look at first on top), a click opens that person's records; 30 days, memo, print. Real and sample people; a sample always carries a tag. **Only the browser holds the table of who wears which band; it is never sent to the server** |  
 | tools/vital_sample_fake.sh | Creates a fictitious DB with the same tables as Gadgetbridge (HUAWEI_ACTIVITY_SAMPLE, sleep, stress, skin temperature) |
 | tools/vital_bundle_build.sh | Combines the data for 4 screens (sleep, 24 hours, 7 days) from the DB into a single JSON |  

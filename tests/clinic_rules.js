@@ -13,7 +13,7 @@ const two = j((d, b) => { if (b < 3) { d.rest = 80; d.spo2 = 85; } }), one = j((
 assert.ok(K.checked(one, { mark: K.mark(one) })); assert.ok(!K.checked(two, { mark: K.mark(one) })); assert.ok(!K.checked(j(), { mark: "" })); // a new reason undoes the check mark
 const dummies = K.patients(NOW).map((p) => ({ ...p, judge: K.judge(p, NOW), done: false })), by = Object.fromEntries(dummies.map((p) => [p.id, p.judge.level]));
 assert.deepEqual(by, { "DUMMY-01": "high", "DUMMY-02": "high", "DUMMY-03": "silent", "DUMMY-04": "mid", "DUMMY-05": "mid", "DUMMY-06": "ok", "DUMMY-07": "ok", "DUMMY-08": "few", "DUMMY-09": "mid", "DUMMY-10": "ok" });
-assert.deepEqual(K.order(dummies).slice(0, 4).map((p) => p.id), ["DUMMY-06", "DUMMY-02", "DUMMY-01", "DUMMY-03"]); // who shows the heart now, then who needs a look; same level: the earlier visit first
+assert.deepEqual(K.order(dummies).slice(0, 4).map((p) => p.id), ["DUMMY-02", "DUMMY-01", "DUMMY-03", "DUMMY-05"]); // who needs a look, as the flyer says, whoever shows the heart now; same level: the earlier visit first
 { const quiet = { ...dummies.find((p) => p.judge.level === "ok"), id: "BAND-01", dummy: false }; assert.equal(K.order([...dummies, quiet])[0].id, "BAND-01"); assert.equal(K.order([...dummies, { ...quiet, done: true }])[0].id, "BAND-01"); } // a real person never sinks below the dummies
 assert.ok(dummies.every((p) => p.dummy === true));
 // The live page shows the same numbers as the list, at any hour of the day.

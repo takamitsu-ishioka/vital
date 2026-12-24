@@ -33,7 +33,7 @@
   // A check mark holds only for the reasons it was given for: a new reason brings the patient back.
   const mark = (j) => j.reasons.map((x) => x.code).join("+");
   const checked = (j, note) => !!(note && note.mark && note.mark === mark(j));
-  const order = (list) => [...list].sort((a, b) => !!a.dummy - !!b.dummy || !!b.live - !!a.live || a.done - b.done || LEVEL[a.judge.level] - LEVEL[b.judge.level] || (a.visit ?? Infinity) - (b.visit ?? Infinity) || 0);
+  const order = (list) => [...list].sort((a, b) => !!a.dummy - !!b.dummy || a.done - b.done || LEVEL[a.judge.level] - LEVEL[b.judge.level] || (a.visit ?? Infinity) - (b.visit ?? Infinity) || 0);
 
   const KEY = "vital.people", COLS = ["band", "name", "age", "why", "visit", "key", "phone"], NOBODY = { name: "", age: null, why: "", visit: null, key: null, phone: null }; // key: the only thing that opens this person's box; phone: the public half of what this person's phone signs with (box.js)
   const ymd = (t) => { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };

@@ -1,0 +1,295 @@
+<!doctype html>
+<!-- The clinic's screen (for a PC): who to look at first, and one patient's 30 days on one page.
+     Dummy people, and the real person whose band this browser has read. Names, check marks and memos stay in this browser: the server knows bands, not people. -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VITAL — 医院の画面</title>
+<style>
+:root{--ink:#17221d;--soft:#5a6b62;--line:#d7dfda;--bg:#f3f6f4;--card:#fff;--go:#0b6b46;--high:#b3261e;--highbg:#fdeceA;--mid:#8a5a00;--midbg:#fdf3dc;--none:#40536b;--nonebg:#e8eef6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,"Yu Gothic UI","Noto Sans JP",sans-serif}
+header{display:flex;align-items:center;gap:16px;padding:10px 24px;background:var(--card);border-bottom:1px solid var(--line)}
+header b{font-size:18px}.dummy{display:inline-block;padding:0 8px;border:1px solid var(--mid);border-radius:5px;background:var(--midbg);color:var(--mid);font-size:13px;font-weight:700}
+header time{margin-left:auto;color:var(--soft);font-variant-numeric:tabular-nums}
+main{max-width:1240px;margin:0 auto;padding:18px 24px 40px}
+h1{font-size:24px;line-height:1.35;margin:4px 0 12px}h2{font-size:16px;margin:0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+button,input,textarea{font:inherit;color:inherit}
+button{padding:7px 14px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer}
+button:hover{border-color:var(--go)}button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+button.go{background:var(--go);border-color:var(--go);color:#fff;font-weight:700}
+:focus-visible{outline:3px solid #5aa9ff;outline-offset:2px}
+.bar input{margin-left:auto;width:200px;padding:7px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th{padding:8px 12px;text-align:left;font-size:13px;font-weight:600;color:var(--soft);border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:middle}tr:last-child td{border-bottom:0}
+tbody tr{cursor:pointer}tbody tr:hover{background:#f7faf8}tr.done{color:var(--soft)}
+td a{color:inherit;font-size:17px;font-weight:700;text-decoration:none}td a:hover{text-decoration:underline}
+small{display:block;color:var(--soft);font-size:13px}.n{font-variant-numeric:tabular-nums;white-space:nowrap}.bpm{font-size:20px;font-weight:700}.cut{white-space:normal;max-width:15em;color:var(--mid);font-weight:600}.bpm i{color:#c62828;font-style:normal;font-size:14px}
+.tag{display:inline-block;min-width:76px;padding:2px 10px;border-radius:6px;text-align:center;font-weight:700;font-size:14px;white-space:nowrap}
+.high{background:var(--highbg);color:var(--high)}.mid{background:var(--midbg);color:var(--mid)}.silent,.few,.stopped,.unreg,.wait{background:var(--nonebg);color:var(--none)}.ok{color:var(--soft)}
+.today{color:var(--go);font-weight:700}
+.who{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;margin:12px 0}.who h1{margin:0}
+.why{margin:0 0 14px;padding:12px 16px;border-radius:10px;font-size:17px;font-weight:600}.why ul{margin:0;padding-left:1.2em}.why.ok{background:var(--card);border:1px solid var(--line);font-weight:400}
+.charts{padding:10px 16px 6px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.lane{display:grid;grid-template-columns:170px 1fr;gap:12px;align-items:center;border-bottom:1px solid var(--line)}.lane:last-of-type{border-bottom:0}
+.lane strong{font-size:22px;font-variant-numeric:tabular-nums}.lane svg{display:block;width:100%;height:112px}
+.memo{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end;margin-top:14px}.memo textarea{width:100%;min-height:64px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+#add{font-size:20px;line-height:1;padding:8px 16px}.act button{padding:4px 10px;font-size:13px}button:disabled{opacity:.35;cursor:default}#said:empty{display:none}#said{margin:0 0 10px;color:var(--go);font-weight:700}
+dialog{width:min(520px,94vw);padding:20px 24px;border:1px solid var(--line);border-radius:14px;color:var(--ink)}dialog::backdrop{background:#17221d80}dialog h2{font-size:18px;margin:0 0 10px}dialog label{display:block;margin:0 0 10px;color:var(--soft);font-size:13px}dialog input{display:block;width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;color:var(--ink);font-size:16px}.keep{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin:0 0 12px;padding:10px 14px;border-radius:10px;background:var(--midbg);color:var(--mid);font-weight:600}.keep span{flex:1;min-width:240px}.qr svg{display:block;width:min(300px,70vw);margin:0 auto}dialog ol{margin:10px 0;padding-left:1.4em}#q-said{font-weight:700;color:var(--go)}dialog .bar{margin:12px 0 0}
+#q-said{font-size:18px;font-weight:700}[hidden]{display:none!important}.watch{margin:0 0 10px;color:var(--soft);font-size:14px}.watch.on::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px;border:3px solid var(--go);border-right-color:transparent;border-radius:50%;animation:turn 1s linear infinite}@keyframes turn{to{transform:rotate(1turn)}}
+.foot{margin-top:16px;color:var(--soft);font-size:13px}
+.empty{padding:36px;text-align:center;color:var(--soft)}
+@media screen and (max-width:820px){thead{display:none}tbody tr{display:grid;grid-template-columns:auto 1fr auto;gap:4px 12px;align-items:center;padding:12px;border-bottom:1px solid var(--line)}tbody tr:last-child{border-bottom:0}tbody td{padding:0;border:0}tbody td:nth-child(3){grid-column:1/-1;grid-row:2}tbody td:nth-child(3):empty{display:none}tbody td:nth-child(5)::before{content:"診察 "}tbody td:nth-child(5){grid-row:3}tbody td:nth-child(6){grid-row:1;grid-column:3}tbody td:nth-child(7){grid-row:3;grid-column:2/-1;text-align:right}.act button{padding:8px 12px}.hide{display:none}.lane{grid-template-columns:1fr;gap:0;padding-top:6px}main,header{padding-left:12px;padding-right:12px}}
+@keyframes lit{0%,60%{background:#ffe9a8}100%{background:transparent}}tr.lit{animation:lit 8s}
+@media print{@page{size:A4;margin:12mm}body{background:#fff;font-size:12px}header time,.bar,.memo button{display:none}main{padding:0}.lane svg{height:100px}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<header><b>VITAL 医院の画面</b><time id="clock"></time></header>
+<main id="main"></main>
+<dialog id="box" aria-label="編集"></dialog>
+<dialog id="qrbox" aria-label="QR コード"></dialog>
+<input id="file" type="file" hidden>
+<script src="huawei.js?v=15"></script>
+<script src="records.js?v=17"></script>
+<script src="clinic.js?v=13"></script>
+<script src="box.js?v=4"></script>
+<script src="inbox.js?v=3"></script>
+<script src="qr.js?v=2"></script>
+<script>
+"use strict";
+const K = Clinic, KEY = "clinic.notes", main = document.getElementById("main");
+let all = [], now = Date.now();
+const showing = {};
+const when = (t) => md(t) + " " + hm(t), real = (id) => id !== K.HERE && !/^DUMMY-/.test(id);
+function gather() { // bands (values, no names) + this browser's table (who wears which). Only the bands in the table are listed.
+  now = Date.now(); const t = K.table(localStorage, now), here = K.real(BandRecords.load(localStorage), now, BandRecords.bundle);
+  const blank = K.dummies(now)[0].days.map((d) => ({ t: d.t, rest: null, spo2: null, sleep: null, steps: null }));
+  const one = (id) => {
+    const g = t[id].key ? got[id] || { state: "wait" } : null, m = mem[id] || { r: null, meta: {} }, p = m.r && K.real(m.r, now, BandRecords.bundle, id), b = p || { id, dummy: false, last: 0, days: blank };
+    b.live = (showing[id] || {}).on === "on"; b.cut = (showing[id] || {}).on === "cut"; b.file = !g; b.since = m.meta.since; b.until = m.meta.until;
+    const say = (state, level) => { b.state = state; b.level = level; };
+    if (!g) { if (!p) say("記録がまだ無い（「編集」から、QR コードかファイルで）", "unreg"); }
+    else if (g.state === "stopped" || (g.state === "gone" && m.meta.until)) say("患者さんが " + when(m.meta.until) + " に、自分で送るのをやめた（それまでの記録は残っている）", "stopped");
+    else if (g.state === "other") say("別のスマホから届いたので、受け取っていない（スマホを替えたなら、「編集」の「登録し直す」）");
+    else if (g.state === "wait" && !p) say("読み込んでいます…", "wait"); else if (g.state === "none" && !t[id].phone) say("まだスマホとつながっていない（「編集」の「QR コード」を、患者さんのスマホで写す）", "unreg");
+    else if (g.state === "none" || g.state === "gone") say("サーバーの受け取り口が無くなった（「編集」の「登録し直す」）");
+    else if (g.state === "net") say("サーバーにつながらない（新しい記録が届いているかは分からない）"); else if (g.state === "bad") say("届いた記録が読めない");
+    else if (g.state === "ok" && !p) say("つながった。記録はこれから届く", "few");
+    return b;
+  };
+  all = K.join([...(here ? [here] : []), ...Object.keys(t).filter(real).map(one), ...K.dummies(now).filter((b) => t[b.id])], t);
+}
+// got: how the last look into each box went. mem: what this PC has kept of each person (the last weeks).
+const got = {}, mem = {};
+// showing: who shows the heart rate of this moment. Looked into every 5 seconds, only while this page is in sight.
+async function lookLive() {
+  const t = table(), start = []; let changed = false;
+  await Promise.all(Object.keys(t).filter((id) => real(id) && t[id].key && t[id].phone).map(async (id) => {
+    const l = await Inbox.live(t[id]), x = (showing[id] ??= { is: Inbox.watcher(), on: "" }), on = x.is(l); if (l && l.live) x.bpm = l.live[l.live.length - 1][1];
+    if (on !== x.on) { if (on === "on") start.push(id); x.on = on; changed = true; }
+  }));
+  if (!changed || location.hash || byId("box").open || byId("qrbox").open || ["word", "memo"].includes((document.activeElement || {}).id)) return;
+  gather(); if (start.length) light(start, start.map(nameOf).join("、") + " が、今の心拍を見せています"); else list();
+}
+function beat() { main.querySelectorAll("[data-bpm]").forEach((e) => { const id = e.dataset.bpm, v = real(id) ? (showing[id] || {}).bpm : K.heart(all.find((p) => p.id === id), Date.now()); e.innerHTML = "<i>♥</i> " + Number(v); }); }
+async function fetchBoxes(ids) {
+  const t = K.table(localStorage, Date.now()); let changed = false;
+  await Promise.all((ids || Object.keys(t)).filter((id) => t[id] && real(id)).map(async (id) => {
+    const row = t[id]; let g = null; if (row.key) g = await Inbox.fetch(id, row);
+    const nowT = K.table(localStorage, Date.now()); if (!nowT[id] || nowT[id].key !== row.key) return; // changed meanwhile
+    if (g && g.phone && !nowT[id].phone) { nowT[id].phone = g.phone; localStorage.setItem(K.KEY, JSON.stringify(nowT)); } // the first phone that used the QR code is this patient's
+    const was = got[id], m = await Inbox.load(id); changed ||= !mem[id] || JSON.stringify(g) !== JSON.stringify(was); got[id] = g; mem[id] = m;
+  }));
+  return changed;
+}
+async function moveOld() { // files kept in the small store by the version before
+  const f = K.files(localStorage); for (const [id, r] of Object.entries(f)) await Inbox.keep(id, r); if (localStorage.getItem(K.FILES)) localStorage.removeItem(K.FILES);
+}
+// Something came or was added: say who, light the row up, and bring it into sight.
+function light(ids, said) { news = { ids, said, at: Date.now() }; list(); const tr = main.querySelector("tr.lit"); if (tr) tr.scrollIntoView({ block: "center", behavior: "smooth" }); }
+let looked = "", looking = false; // when the boxes were last looked into
+const watching = () => (!all.some((p) => real(p.id)) ? "" : looking ? "新しい記録が届いているか、確かめています…" : looked ? `新しい記録は、1 分ごとに自動で受け取ります（最後に確かめた ${looked}）` : "");
+async function refresh() { // never under somebody's hands: not while a window is open or a word is being typed
+  const say = () => { const w = byId("watch"); if (w) { w.textContent = watching(); w.className = looking ? "watch on" : "watch"; } };
+  const sentOf = () => Object.fromEntries(Object.entries(got).map(([k, g]) => [k, g && g.sent])), was = sentOf();
+  looking = true; say(); let changed; try { changed = await fetchBoxes(); } catch (e) { changed = false; } finally { looking = false; looked = clock(); say(); }
+  if (!changed || byId("box").open || byId("qrbox").open || ["word", "memo"].includes((document.activeElement || {}).id)) return; route();
+  const is = sentOf(), come = Object.keys(is).filter((id) => id in was && is[id] && is[id] !== was[id]); if (come.length && !location.hash) light(come, come.map(nameOf).join("、") + " の記録が届きました");
+}
+const notes = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { return {}; } };
+const keep = (id, part) => { const n = notes(); n[id] = { ...n[id], ...part }; localStorage.setItem(KEY, JSON.stringify(n)); };
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const md = (t) => new Date(t).getMonth() + 1 + "/" + new Date(t).getDate(), hm = (t) => new Date(t).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
+const NAME = { high: "先に見る", silent: "届かない", mid: "気になる", few: "記録不足", ok: "普段どおり", stopped: "患者がやめた", unreg: "未登録", wait: "確認中" };
+const today = new Date(now).toDateString(), link = (p) => (!p.last ? "clinic.html#" + p.id : p.id === K.HERE ? "live.html" : "live.html?band=" + p.id), tab = (p) => "vital-" + p.id, tag = (p) => (p.dummy ? ' <span class="dummy">見本</span>' : ""), about = (p) => [p.age == null ? "" : p.age + " 歳", esc(p.why)].filter(Boolean).join("・"), visit = (p) => (p.visit == null ? "—" : isToday(p) ? "今日" : md(p.visit)), isToday = (p) => new Date(p.visit).toDateString() === today;
+const ago = (t) => { const m = Math.round((now - t) / 60000); return m < 60 ? m + " 分前" : m < 1440 ? Math.floor(m / 60) + " 時間前" : Math.floor(m / 1440) + " 日前"; };
+const LANES = [
+  { k: "rest", name: "安静時の心拍", unit: "回/分", show: (v) => v, pad: 6 }, { k: "spo2", name: "夜の SpO2 最低", unit: "%", show: (v) => v, pad: 2, floor: K.RULE.spo2 },
+  { k: "sleep", name: "睡眠", unit: "", show: K.hm, tick: (v) => Math.round(v / 6) / 10 + "h", bars: true }, { k: "steps", name: "歩数", unit: "歩", show: (v) => v.toLocaleString("ja-JP"), tick: (v) => v.toLocaleString("ja-JP"), bars: true }];
+let only = "all", word = "";
+
+const rows = () => { const n = notes(); return K.order(all.map((p) => { const j = K.judge(p, now); return { ...p, judge: j, done: K.checked(j, n[p.id]), note: n[p.id] || {} }; })); };
+const FILTER = { all: ["全員", () => true], look: ["確認が要る", (p) => !p.done && p.judge.reasons.length && !["few", "stopped", "unreg", "wait"].includes(p.judge.level)], today: ["今日の診察", isToday] };
+
+function spark(p) { // resting heart rate, two weeks
+  const d = p.days.slice(-14), v = d.map((x) => x.rest).filter((x) => x != null); if (v.length < 2) return "";
+  const lo = Math.min(...v) - 2, hi = Math.max(...v) + 2; let pen = "M";
+  const path = d.map((x, i) => { if (x.rest == null) { pen = "M"; return ""; } const s = pen + (i * 8 + 3) + " " + (28 - 24 * (x.rest - lo) / (hi - lo)).toFixed(1); pen = "L"; return s; }).join("");
+  return `<svg width="112" height="32" aria-hidden="true"><path d="${path}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
+}
+let news = { ids: [], said: "", at: 0 }; // kept for 15 seconds, so that a redraw does not wipe it
+function list(said = "") {
+  const lit = Date.now() - news.at < 15000 ? news.ids : []; if (lit.length) said ||= news.said;
+  const r = rows(), look = r.filter(FILTER.look[1]).length, shown = r.filter((p) => FILTER[only][1](p) && p.name.replace(/\s/g, "").includes(word.replace(/\s/g, "")));
+  document.title = "VITAL — 医院の画面"; window.name = "vital-list"; // live.html comes back to this tab
+  main.innerHTML = `<h1>${look ? `確認が要る患者さんは ${look} 人です` : "確認が要る患者さんは、いまはいません"}</h1>
+    <div class="bar">${Object.entries(FILTER).map(([k, [name, f]]) => `<button data-only="${k}" aria-pressed="${k === only}">${name} ${r.filter(f).length}</button>`).join("")}<input id="word" type="search" placeholder="名前で探す" aria-label="名前で探す" value="${esc(word)}"><button id="add" class="go" aria-label="患者さんを追加" title="患者さんを追加">＋</button></div>
+    <p id="watch" class="watch">${watching()}</p>
+    <p id="said" role="status">${esc(said)}</p>
+    ${unsaved() ? `<p class="keep"><span>対応表の控えがまだです（${unsaved()} 人分）。このブラウザーのデータが消えると、その人たちの記録を開けなくなります。</span><button id="save">控えを書き出す</button></p>` : ""}
+    <table><thead><tr><th>状態</th><th>患者さん</th><th>理由</th><th class="hide">安静時の心拍 2 週間</th><th>次の診察</th><th>最後の記録</th><th></th></tr></thead><tbody>${shown.map((p) => `
+      <tr data-id="${p.id}" class="${p.done ? "done" : ""}${lit.includes(p.id) ? " lit" : ""}"><td><span class="tag ${p.done ? "ok" : p.judge.level}">${p.done ? "確認済み" : NAME[p.judge.level]}</span></td>
+      <td><a href="${link(p)}" target="${tab(p)}">${esc(p.name)}</a>${tag(p)}<small>${about(p)}</small></td>
+      <td>${p.judge.reasons.map((x) => x.text).join("<br>")}${p.note.memo ? `<small>メモ: ${esc(p.note.memo)}</small>` : ""}</td>
+      <td class="hide">${spark(p)}</td><td class="n ${isToday(p) ? "today" : ""}">${visit(p)}</td><td class="n">${p.live ? `<span class="bpm" data-bpm="${p.id}"></span><small>今、見せています</small>` : p.cut ? `<small class="cut">途切れています。患者さんのスマホで、ページを前に出すと戻ります</small>` : `<small>${p.last ? ago(p.last) : "—"}</small>`}</td>
+      <td class="n act"><button data-see="${p.id}">見る</button> <button data-edit="${p.id}">編集</button> <button data-del="${p.id}" ${p.id === K.HERE ? 'disabled title="このブラウザーで読んでいるバンドは消せません"' : ""}>削除</button></td></tr>`).join("")}</tbody></table>
+    ${shown.length ? "" : '<div class="empty">当てはまる患者さんはいません</div>'}
+    <p class="foot">その人の普段（1 週間より前の中央値）と比べています。先に見る: 安静時の心拍が普段より ${K.RULE.rest} 以上高い日が 3 日続く、または夜の SpO2 が ${K.RULE.spo2}% 未満の晩が 3 晩に 2 回以上。気になる: 睡眠が普段より ${K.RULE.sleepLess} 分以上短い、または歩数が普段の半分以下。<br>数字は仮の目安で、診断ではありません。医療機器ではありません。記録は 1 日に 1 回ほど届くもので、急変を知らせるものではありません。<br>名前・確認済みの印・メモは、このブラウザーの中だけにあります。サーバーには送りません。サーバーにある記録は暗号で、開けるのは、この対応表の中の秘密鍵だけです。届いた記録は、この PC の中に残ります。画面のロックと PC の暗号化をしてください。サーバーは秘密鍵も公開鍵も知りません。書き出したファイルには名前と秘密鍵が入ります。</p>
+    <div class="bar"><button id="out">対応表を書き出す</button><button id="in">対応表を読み込む</button>${gone().length ? `<button id="dummies">見本を戻す（${gone().length}）</button>` : ""}</div>`;
+  main.querySelectorAll("[data-only]").forEach((b) => { b.onclick = () => { only = b.dataset.only; list(); main.querySelector(`[data-only=${only}]`).focus(); }; });
+  main.querySelectorAll("tbody tr").forEach((tr) => { tr.onclick = (e) => { if (e.target.closest("a,button")) return; const p = all.find((x) => x.id === tr.dataset.id); window.open(link(p), tab(p)); }; });
+  beat();
+  actions();
+  const w = document.getElementById("word"); let typing = false; // Japanese input: redraw only when a word is settled
+  w.addEventListener("compositionstart", () => { typing = true; }); w.addEventListener("compositionend", () => { typing = false; find(); });
+  w.oninput = () => { if (!typing) find(); };
+  function find() { word = w.value; const at = w.selectionStart; list(); const x = document.getElementById("word"); x.focus(); x.setSelectionRange(at, at); }
+}
+
+const W = 900, HT = 112, L = 52, R = 8, xOf = (i) => L + (W - L - R) * (i + 0.5) / K.DAYS;
+function lane(p, l, u) {
+  const v = p.days.map((d) => d[l.k]), have = v.filter((x) => x != null), base = u[l.k];
+  if (!have.length) return "";
+  let lo = l.bars ? 0 : Math.min(...have, base ?? Infinity, l.floor ?? Infinity) - l.pad, hi = Math.max(...have, base ?? -Infinity) + (l.bars ? 0 : l.pad); if (l.bars) hi *= 1.1;
+  const y = (x) => 8 + (HT - 28) * (hi - x) / (hi - lo), tick = l.tick || ((x) => x), bad = (x) => l.floor != null && x < l.floor;
+  let s = `<rect x="${(xOf(K.DAYS - 7) - (W - L - R) / K.DAYS / 2).toFixed(1)}" y="4" width="${((W - L - R) * 7 / K.DAYS).toFixed(1)}" height="${HT - 22}" fill="#eef4f0"/>`;
+  if (base != null) s += `<line x1="${L}" x2="${W - R}" y1="${y(base)}" y2="${y(base)}" stroke="#5a6b62" stroke-dasharray="5 4"/><text x="${L - 6}" y="${y(base) + 4}" text-anchor="end">${tick(Math.round(base))}</text>`;
+  if (l.floor != null) s += `<line x1="${L}" x2="${W - R}" y1="${y(l.floor)}" y2="${y(l.floor)}" stroke="#b3261e" stroke-width="1"/><text x="${L - 6}" y="${y(l.floor) + 4}" text-anchor="end" style="fill:#b3261e">${l.floor}</text>`;
+  if (l.bars) v.forEach((x, i) => { if (x != null) s += `<rect x="${xOf(i) - 9}" y="${y(x)}" width="18" height="${y(0) - y(x)}" fill="#7fb39b"/>`; });
+  else {
+    let pen = "M"; s += `<path d="${v.map((x, i) => { if (x == null) { pen = "M"; return ""; } const c = pen + xOf(i).toFixed(1) + " " + y(x).toFixed(1); pen = "L"; return c; }).join("")}" fill="none" stroke="#0b6b46" stroke-width="2.5" stroke-linejoin="round"/>`;
+    v.forEach((x, i) => { if (x != null) s += `<circle cx="${xOf(i)}" cy="${y(x)}" r="${bad(x) ? 5 : 3}" fill="${bad(x) ? "#b3261e" : "#0b6b46"}"/>`; });
+  }
+  p.days.forEach((d, i) => { if ((K.DAYS - 1 - i) % 7 === 0) s += `<text x="${xOf(i)}" y="${HT - 3}" text-anchor="middle">${md(d.t)}</text>`; });
+  return `<div class="lane"><div><h2>${l.name}</h2><strong data-now="${l.k}"></strong> <span data-unit="${l.k}">${l.unit}</span><small>${base == null ? "普段: まだ分からない" : "普段 " + l.show(Math.round(base)) + l.unit}</small></div>
+    <svg viewBox="0 0 ${W} ${HT}" role="img" aria-label="${l.name}の 30 日"><style>text{font:12px system-ui;fill:#5a6b62}</style>${s}<line class="cur" y1="4" y2="${HT - 18}" stroke="#17221d" visibility="hidden"/></svg></div>`;
+}
+function detail(id) {
+  const p = rows().find((x) => x.id === id); if (!p) return list();
+  const j = p.judge; document.title = p.name + " — 30 日";
+  main.innerHTML = `<div class="bar"><button id="back">← 一覧へ</button><button id="live">グラフを見る</button><button id="print" style="margin-left:auto">診察用に印刷（A4 1 枚）</button></div>
+    <div class="who"><h1>${esc(p.name)}</h1>${tag(p)}<span>${about(p)}</span><span class="${isToday(p) ? "today" : ""}">次の診察 ${visit(p)}</span>${p.since ? `<span>本人の同意 ${when(p.since)} から${p.until ? " " + when(p.until) + " まで" : ""}</span>` : ""}<span>最後の記録 ${p.last ? md(p.last) + " " + hm(p.last) : "なし"}</span></div>
+    <div class="why ${j.level}">${j.reasons.length ? `<ul>${j.reasons.map((x) => `<li>${x.text}</li>`).join("")}</ul>` : "この 1 週間は、普段と大きく違うところはありません"}</div>
+    <div class="charts"><div class="lane"><h2 id="day"></h2><small>点線は、その人の普段。色の付いた帯は、この 7 日。線や棒が無い日は、記録がありません</small></div>${LANES.map((l) => lane(p, l, j.usual)).join("")}</div>
+    <div class="memo"><label>メモ（このブラウザーの中だけに残ります）<textarea id="memo" placeholder="例: 電話で体調を確認した">${esc(p.note.memo || "")}</textarea></label>${j.reasons.length ? `<button id="done" class="${p.done ? "" : "go"}">${p.done ? "確認済みを取り消す" : "確認済みにする"}</button>` : ""}</div>
+    <p class="foot">診断ではありません。医療機器ではありません。確認済みにしても、新しい理由が出ると、また一覧の上に戻ります。</p>`;
+  const show = (i) => {
+    const d = p.days[i]; document.getElementById("day").textContent = md(d.t) + (i === K.DAYS - 1 ? "（最新）" : "");
+    for (const l of LANES) { const v = d[l.k], el = main.querySelector(`[data-now=${l.k}]`); if (el) { el.textContent = v == null ? "記録なし" : l.show(v); main.querySelector(`[data-unit=${l.k}]`).hidden = v == null; } }
+    main.querySelectorAll(".cur").forEach((c) => { c.setAttribute("x1", xOf(i)); c.setAttribute("x2", xOf(i)); c.setAttribute("visibility", i === K.DAYS - 1 ? "hidden" : "visible"); });
+  };
+  show(K.DAYS - 1);
+  main.querySelectorAll(".lane svg").forEach((s) => {
+    s.onpointermove = (e) => { const m = s.getScreenCTM(), x = (e.clientX - m.e) / m.a; show(Math.max(0, Math.min(K.DAYS - 1, Math.floor((x - L) / (W - L - R) * K.DAYS)))); };
+    s.onpointerleave = () => show(K.DAYS - 1);
+  });
+  document.getElementById("back").onclick = () => { if (window.name.startsWith("vital-") && window.name !== "vital-list") window.open("clinic.html", "vital-list"); else location.hash = ""; };
+  document.getElementById("live").onclick = () => { location.href = link(p); };
+  document.getElementById("print").onclick = () => print();
+  document.getElementById("memo").oninput = (e) => keep(id, { memo: e.target.value });
+  const done = document.getElementById("done"); if (done) done.onclick = () => { keep(id, { mark: p.done ? null : K.mark(j) }); detail(id); document.getElementById("done").focus(); };
+  scrollTo(0, 0);
+}
+// Who wears which band: create (+), update, delete, all from the list. Kept only here, never sent.
+const byId = (id) => document.getElementById(id), table = () => K.table(localStorage, now), gone = () => { const t = table(); return K.dummies(now).filter((b) => !t[b.id]); };
+// Whose key is in no file yet. Remembered by the public half, which is no secret here.
+const SAVED = "vital.saved", pubs = (t) => Object.values(t).filter((w) => w.key).map((w) => w.key.split(".")[1]), noteSaved = (t) => localStorage.setItem(SAVED, JSON.stringify(pubs(t)));
+const unsaved = () => { let s = []; try { s = JSON.parse(localStorage.getItem(SAVED)) || []; } catch (e) { /* none */ } return pubs(table()).filter((x) => !s.includes(x)).length; };
+const keepTable = (t) => localStorage.setItem(K.KEY, JSON.stringify(t)), forget = (id) => { const n = notes(); delete n[id]; localStorage.setItem(KEY, JSON.stringify(n)); }, again = (said) => { gather(); list(said); };
+const nameOf = (id) => (table()[id] || {}).name || "名前なしの人";
+function saveFile(name, text, type) { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }
+function pick(accept, use) {
+  const file = byId("file"); file.accept = accept; file.value = "";
+  file.onchange = async () => { try { await use(await file.files[0].text()); } catch (e) { if (byId("box").open) byId("box").close(); again("読み込めませんでした: " + (e.name === "QuotaExceededError" ? "このブラウザーに置ける量を超えました。要らないバンドを削除してください" : e.message)); } };
+  file.click();
+}
+async function take(id, text) { await Inbox.keep(id, K.readFile(text)); mem[id] = await Inbox.load(id); }
+function actions() {
+  byId("add").onclick = () => edit(K.nextId(Object.keys(table())), true);
+  main.querySelectorAll("[data-see]").forEach((e) => { e.onclick = () => { const p = all.find((x) => x.id === e.dataset.see); window.open(link(p), tab(p)); }; });
+  main.querySelectorAll("[data-edit]").forEach((e) => { e.onclick = () => edit(e.dataset.edit); });
+  main.querySelectorAll("[data-del]").forEach((e) => { e.onclick = async () => {
+    const b = e.dataset.del, key = (table()[b] || {}).key; if (!confirm(`${nameOf(b)}（${b}）を一覧から削除します。名前・メモ・確認済みの印${real(b) ? "・この PC に残した記録も、すべて" : ""}消えます。${real(b) ? "残したい記録は、先に「編集」の「記録を書き出す」で取り出してください。" : ""}`)) return;
+    const left = await endBox(key), t = table(); delete t[b]; keepTable(t); if (real(b)) await Inbox.drop(b); delete got[b]; delete mem[b]; forget(b); again(b + " を削除しました" + left);
+  }; });
+  if (gone().length) byId("dummies").onclick = () => { const t = table(); for (const b of gone()) t[b.id] = b.wearer; keepTable(t); again("見本を戻しました"); };
+  byId("out").onclick = () => { saveFile("vital_people.tsv", K.toTsv(table()), "text/tab-separated-values"); noteSaved(table()); again("対応表を vital_people.tsv に書き出しました。名前と秘密鍵が入っています。鍵のかかる所にしまってください"); };
+  if (unsaved()) byId("save").onclick = byId("out").onclick;
+  byId("in").onclick = () => pick(".tsv,text/tab-separated-values", (text) => { const x = K.fromTsv(text); if (confirm(`今の対応表を、ファイルの ${Object.keys(x).length} 件で置き換えます。`)) { keepTable(x); noteSaved(x); again("対応表を読み込みました"); refresh(); } });
+}
+// "" or what to say when the server could not be told. Without the key nobody can open what is left there.
+async function endBox(key) { if (!key) return ""; try { await Box.end(key); return ""; } catch (e) { return "（サーバーにつながらず、暗号の記録が残りました。鍵を捨てたので誰も読めません。60 日ほどで消えます）"; } }
+function edit(id, fresh = false) { // nothing changes until "save"; Esc or "cancel" leaves everything as it was
+  const w = { ...K.NOBODY, ...table()[id] }, d = byId("box"), mine = real(id);
+  const row = (k, type, label, v) => `<label>${label}<input id="e-${k}" type="${type}" ${type === "number" ? 'min="0" max="130"' : ""} value="${esc(v ?? "")}"></label>`;
+  d.innerHTML = `<form method="dialog"><h2>${fresh ? "患者さんを追加" : esc(id) + tag({ dummy: /^DUMMY-/.test(id) })}</h2>${row("name", "text", "名前", w.name)}${row("age", "number", "年齢", w.age)}${row("why", "text", "診ていること", w.why)}${row("visit", "date", "次の診察", w.visit)}
+    <p id="e-said" role="status"></p>${mine && !fresh ? `<div class="bar"><button type="button" id="e-qr">${w.phone ? "登録し直す（スマホを替えたとき）" : "QR コード"}</button><button type="button" id="e-more">ファイルから足す</button><button type="button" id="e-take">記録を書き出す</button></div>` : ""}
+    <div class="bar"><span style="flex:1"></span><button type="button" id="e-no">やめる</button><button id="e-ok" class="go">${fresh ? "次へ（QR コード）" : "保存"}</button></div></form>`;
+  if (mine && !fresh) {
+    byId("e-more").onclick = () => pick(".json,application/json", async (text) => { if (!confirm(`このファイルの記録を全部、${nameOf(id)}のものとして足します。`)) return; await take(id, text); byId("e-said").textContent = "記録を足しました"; gather(); list(); });
+    byId("e-take").onclick = async () => { const x = await Inbox.load(id, Date.now(), true); saveFile("vital_records_" + id + ".json", JSON.stringify({ ...x.r, wills: x.meta.wills || [] }), "application/json"); byId("e-said").textContent = "この人の記録と、同意の署名を書き出しました"; };
+    byId("e-qr").onclick = () => { if (w.phone && !confirm(`${nameOf(id)}を登録し直します。今のスマホからは受け取らなくなります。届いた記録は残ります。`)) return; d.close(); return showQr(id, !!w.phone); };
+  }
+  byId("e-no").onclick = () => d.close();
+  byId("e-ok").onclick = async (e) => {
+    e.preventDefault(); if (!e.target.form.reportValidity()) return; // the browser says what is wrong
+    const v = (k) => byId("e-" + k).value.trim(), t = table();
+    t[id] = { ...K.NOBODY, ...t[id], name: v("name"), age: v("age") === "" ? null : Number(v("age")), why: v("why"), visit: v("visit") || null }; keepTable(t); d.close();
+    again("保存しました"); if (fresh) await showQr(id);
+  };
+  d.showModal(); byId("e-name").focus();
+}
+const clock = () => new Date().toTimeString().slice(0, 8);
+async function showQr(id, renew = false) { // the patient's phone reads this; from then on it can fill the box
+  const d = byId("qrbox"), old = table()[id].key;
+  if (!old || renew || (got[id] || {}).state === "gone") { let key; try { key = await Box.newKey(); } catch (e) { return again(e.message); } const t = table(); t[id] = { ...K.NOBODY, ...t[id], key, phone: null }; keepTable(t); delete got[id]; gather(); list(); if (old) endBox(old); }
+  const t = table();
+  const invite = await Box.invite(t[id].key); // the public half and the right to write. The key itself stays here
+  d.innerHTML = `<h2>${esc(nameOf(id))} のスマホで写す</h2><div class="qr" id="q-pic">${Qr.svg(new URL("band.html", location.href).href.split("#")[0] + "#k=" + invite)}</div>
+    <p id="q-said" role="status">スマホ（Android）のカメラで写してください。続きはスマホに出ます</p><p id="q-watch" class="watch on">この PC は、スマホを待っています</p>
+    <p class="foot">この QR コードで記録を読むことはできません。ただし、写した人はこの人の代わりに記録を送れます。最初に写したスマホを、この人のスマホとして覚えます。本人のスマホだけで写してください。</p><div class="bar"><span style="flex:1"></span><button id="q-end" class="go">閉じる</button></div>`;
+  let on = true; const stop = () => { if (!on) return; on = false; d.onclose = null; d.innerHTML = ""; gather(); light([id], nameOf(id) + ((got[id] || {}).state === "ok" ? " を登録しました" : " を追加しました。スマホとは、まだつながっていません")); };
+  d.onclose = stop; byId("q-end").onclick = () => { d.close(); stop(); }; d.showModal();
+  const began = Date.now(); let at = 0;
+  (async () => {
+    while (on) {
+      try { await fetchBoxes([id]); } catch (e) { got[id] = { state: "net" }; } // one failure must not end the watch
+      if (!on) return; const g = got[id] || {}, m = mem[id];
+      const came = g.state === "ok" && m && Object.keys(m.r.minutes).length && m.meta.sent === g.sent && !renew;
+      if (g.state === "ok") { at = 2; byId("q-pic").hidden = true; } // used: nothing left to photograph
+      byId("q-said").textContent = came ? "✓ 記録が届きました。登録は終わりです。" : g.state === "ok" ? "✓ スマホとつながりました。続きはスマホに出ます" : g.state === "net" ? "サーバーにつながりません。この PC のネットの接続を確かめてください（自動でやり直しています）" : g.state === "stopped" ? "患者さんが「送るのをやめる」を押しました" : g.state === "other" ? "別のスマホが送ってきました。受け取っていません" : g.state === "bad" ? "届いた記録が読めません。「閉じる」を押し、「編集」から登録し直してください" : "スマホ（Android）のカメラで写してください。続きはスマホに出ます";
+      const w = byId("q-watch"); w.className = came ? "watch" : "watch on"; w.textContent = came ? "" : `スマホを待っています（${Math.floor((Date.now() - began) / 1000)} 秒。最後に確かめた ${clock()}）` + (at === 2 ? "。閉じても、記録は自動で一覧に届きます" : "");
+      if (came) return; await new Promise((r) => setTimeout(r, 4000));
+    }
+  })();
+}
+const route = () => { gather(); const h = decodeURIComponent(location.hash.slice(1)); if (h) detail(h); else list(); };
+addEventListener("hashchange", route); route(); moveOld().then(refresh); setInterval(() => { if (!document.hidden) refresh(); }, 60000); setInterval(beat, 1000); let busy = false; setInterval(async () => { if (document.hidden || busy) return; busy = true; try { await lookLive(); } finally { busy = false; } }, 5000);
+const tick = () => { document.getElementById("clock").textContent = new Date().toLocaleString("ja-JP", { month: "numeric", day: "numeric", weekday: "short", hour: "2-digit", minute: "2-digit" }); }; tick(); setInterval(tick, 10000);
+</script>
+</body>
+</html>

@@ -12,9 +12,8 @@ import sys
 import time
 
 MISSING = (-1, 0, 255)
-# Sleep stage numbers -> names. NOT CONFIRMED for a real band (fake data uses
-# these); check against Gadgetbridge's own sleep chart once the band is here.
-STAGES = {1: "deep", 2: "light", 3: "rem", 4: "awake"}
+# Sleep stage numbers -> names, as in Gadgetbridge's HuaweiSleepSessionProvider (5 is a nap).
+STAGES = {1: "light", 2: "rem", 3: "deep", 4: "awake", 5: "light"}
 
 
 def ms(t):

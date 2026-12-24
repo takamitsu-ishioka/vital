@@ -20,7 +20,7 @@ import sys
 import time
 
 NOT_MEASURED = -1
-DEEP, LIGHT, REM, AWAKE = 1, 2, 3, 4     # must match STAGES in vital_bundle_build.py
+LIGHT, REM, DEEP, AWAKE = 1, 2, 3, 4     # must match STAGES in vital_bundle_build.py
 
 
 def schema(db):

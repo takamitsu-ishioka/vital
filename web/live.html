@@ -16,10 +16,10 @@
                                scrolling is the only control, the fixed line in the middle reads out every lane
   Each screen has one main chart and small tiles. Tapping a tile that has a
   chart makes it the main chart (the one interaction besides swiping).
-  The live heart rate never leaves the phone. The other screens read
-  _data.json (vital_bundle_build.sh). The sweep strip is a schematic drawn
+  The live heart rate never leaves the phone. The other screens draw
+  the records band.html read, also kept in the phone. The sweep strip is a schematic drawn
   from the heart rate, not an ECG.
-  URL: ?low=45&high=120 sets the range; ?demo=1 starts the made-up heart rate.
+  URL: ?low=45&high=120 sets the range; ?band=DUMMY-01 shows that dummy band; without it, the band this phone reads. Names come from this browser's own table (clinic.js).
 -->
 <style>
   :root {
@@ -39,7 +39,9 @@
     font-size: 12px; background: var(--panel); border: 1px solid var(--line); color: var(--dim); }
   .chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
   .chip.live { color: var(--ok); } .chip.live i { background: var(--ok); box-shadow: 0 0 8px var(--ok); animation: blink 1.6s infinite; }
-  .chip.demo { color: var(--warn); } .chip.demo i { background: var(--warn); box-shadow: 0 0 8px var(--warn); animation: blink 1.6s infinite; }
+  #who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 8px 14px; } #who[hidden] { display: none; }
+  #who b { font-size: 20px; } #who a { color: var(--ok); } #who .why { color: var(--warn); } #who span { color: var(--dim); }
+  #who .dummy { padding: 1px 10px; border-radius: 5px; background: var(--warn); color: #1a1200; font-weight: 700; }
   .chip.stopped { color: #fff; background: #3a2a10; border-color: var(--warn); font-weight: 700; font-size: 13px; padding: 5px 12px; }
   .chip.stopped i { background: var(--warn); border-radius: 2px; }
   #clock { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--dim); font-size: 13px; }
@@ -52,6 +54,7 @@
     border-radius: 3px; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
 
   #pages { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .page[hidden], nav button[hidden] { display: none !important; }
   #pages::-webkit-scrollbar { display: none; }
   .page { flex: 0 0 100%; scroll-snap-align: start; padding: 0 14px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 
@@ -109,6 +112,7 @@
   button.tile:active { transform: scale(.97); }
   button.tile.on { border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok), 0 0 14px rgba(57, 240, 138, .18); }
   button.tile.on::after { content: "●"; color: var(--ok); }
+  /* Made-up numbers must never pass for measured ones: grey, and each piece carries the word itself. */
   .tile.bad .v { color: var(--bad); }
 
   .lanes { display: grid; grid-template-columns: 46px repeat(6, 1fr); gap: 0; font-size: 11px; color: var(--dim); text-align: center; }
@@ -131,6 +135,13 @@
   .controls button:active { transform: scale(.97); }
   .controls .primary { background: var(--ok); color: #03140b; border-color: var(--ok); box-shadow: 0 0 18px rgba(57, 240, 138, .25); }
   .controls .ghost { color: var(--dim); }
+  /* What really goes over the air, line by line (nothing here is made up). */
+  #wire { margin: 0; height: 9.6em; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; padding: 8px 10px;
+    font: 11px/1.45 ui-monospace, Menlo, Consolas, monospace; color: var(--ok); background: #020506; border: 1px solid var(--line); border-radius: 12px;
+    -webkit-mask-image: linear-gradient(transparent, #000 55%); mask-image: linear-gradient(transparent, #000 55%); }
+  #wire div { white-space: pre; overflow: hidden; text-overflow: ellipsis; flex: none; }
+  #wire div:last-child::after { content: "▌"; animation: blink 1s steps(2) infinite; }
+  #wire[hidden] { display: none; }
   #status { font-size: 12px; color: var(--dim); min-height: 1.3em; text-align: center; }
   .source { font-size: 11px; color: var(--dim); text-align: center; }
   .source b { color: var(--warn); font-weight: 600; }
@@ -139,6 +150,7 @@
   @keyframes thump { 0% { transform: scale(1); } 30% { transform: scale(1.28); } 100% { transform: scale(1); } }
   @keyframes blink { 50% { opacity: .35; } }
   @keyframes alarm { 50% { box-shadow: 0 0 0 3px rgba(255, 64, 87, .35), 0 0 32px rgba(255, 64, 87, .35); } }
+#status.busy::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:turn 1s linear infinite}@keyframes turn{to{transform:rotate(1turn)}}
 </style>
 </head>
 <body class="stopped">
@@ -147,6 +159,7 @@
   <div id="chip" class="chip stopped"><i></i><span>停止中</span></div>
   <div id="clock">--:--:--</div>
 </header>
+<div id="who" hidden></div>
 <nav id="tabs">
   <button data-i="0" class="on">今</button><button data-i="1">昨夜</button><button data-i="2">1 日</button><button data-i="3">1 週間</button><button data-i="4">記録紙</button>
 </nav>
@@ -154,7 +167,7 @@
 <main id="pages">
   <section class="page" id="p-now">
     <div id="hero" class="hero">
-      <div id="idle"><div class="word">停止中</div><div class="hint">「バンドにつなぐ」か「デモ」を押してください</div></div>
+      <div id="idle"><div class="word">停止中</div><div class="hint" id="hint">「バンドにつなぐ」を押してください</div></div>
       <div>
         <div class="label">HR<span>心拍数</span></div>
         <div class="reading">
@@ -172,12 +185,12 @@
     <div class="panel"><h2><span class="title" data-title="now"></span><span data-note="now"></span></h2><canvas class="main" data-main="now"></canvas></div>
     <div class="tiles" data-tiles="now"></div>
     <div class="panel"><h2><span>拍動</span><span class="schematic">心拍数から描いた模式図（心電図ではありません）</span></h2><canvas id="sweep"></canvas></div>
+    <div id="wire" hidden aria-hidden="true"></div>
     <div class="controls">
       <button id="connect" class="primary">バンドにつなぐ</button>
-      <button id="demo">デモ</button>
       <button id="stop" class="ghost">止める</button>
     </div>
-    <div id="status">「バンドにつなぐ」か「デモ」を押してください。</div>
+    <div id="status">「バンドにつなぐ」を押してください。<a href="clinic.html" style="color:inherit">人の一覧</a></div>
   </section>
 
   <section class="page" id="p-night">
@@ -218,8 +231,13 @@
 </main>
 
 <div class="source" id="source"></div>
-<footer>ライブの心拍はこのスマホの中だけで扱います · 医療機器ではありません</footer>
+<footer><span id="where">ライブの心拍はこのスマホの中だけで扱います · </span>医療機器ではありません</footer>
 
+<script src="huawei.js?v=15"></script>
+<script src="records.js?v=17"></script>
+<script src="clinic.js?v=13"></script>
+<script src="box.js?v=4"></script>
+<script src="inbox.js?v=3"></script>
 <script>
 "use strict";
 const q = new URLSearchParams(location.search);
@@ -229,24 +247,28 @@ const $ = id => document.getElementById(id);
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const C = { ok: css("--ok"), bad: css("--bad"), dim: css("--dim"), line: css("--line"), text: css("--text") };
 const STAGE = { awake: { name: "覚醒", color: "#ffb020", level: 0 }, rem: { name: "レム", color: "#5aa9ff", level: 1 },
-                light: { name: "浅い", color: "#39c0c0", level: 2 }, deep: { name: "深い", color: "#3f6df0", level: 3 } };
+                light: { name: "浅い", color: "#39c0c0", level: 2 }, deep: { name: "深い", color: "#3f6df0", level: 3 },
+                nap: { name: "仮眠", color: "#9aa8c7", level: 0, all: true } };
 const hm = t => new Date(t).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit", hour12: false });
 const md = t => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
 const dur = m => m == null ? "--" : `${Math.floor(m / 60)}時間${String(m % 60).padStart(2, "0")}分`;
 const num = v => v == null ? "--" : Number(v).toLocaleString("ja-JP");
-const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `${m} 分前` : `${hm(t)} 時点`; };
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 60 ? `${m} 分前` : m < 1440 ? `${hm(t)} 時点` : `${md(t)} ${hm(t)}`; };
 const avg = vs => { const a = vs.filter(v => v != null); return a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null; };
-let B = null;                               // the bundle (_data.json), null until loaded
+const whole = v => v == null ? "--" : Math.round(v), pair = ([a, b]) => a == null || b == null ? "--" : `${Math.round(a)}–${Math.round(b)}`;
+const slept = n => n.sleep_minutes ?? Math.round((n.end - n.start) / 60000);
+const napped = n => n.stages.length > 0 && n.stages.every(d => d[2] === "nap"); // nothing but naps: the band gives no stages and no score
+let B = null;                               // this person's records (BandRecords.bundle), null: none yet
 
 /* ---------- live heart rate ---------- */
 const samples = [];
-let outSince = null, device = null, demoTimer = null, lastBeat = 0, currentBpm = 0;
+let outSince = null, device = null, dummyTimer = null, lastBeat = 0, currentBpm = 0;
 
 function setMode(mode, text) {
   $("chip").className = "chip " + (mode || "stopped");
-  $("chip").querySelector("span").textContent = { live: "ライブ", demo: "デモ" }[mode] || "停止中";
+  $("chip").querySelector("span").textContent = mode ? "ライブ" : "停止中";
   document.body.classList.toggle("stopped", !mode);
-  $("status").textContent = text;
+  $("status").textContent = text; $("status").classList.toggle("busy", /…$|やり直します/.test(text)); // it turns while we wait for the machine
 }
 setInterval(() => { $("clock").textContent = new Date().toLocaleTimeString("ja-JP", { hour12: false }); }, 500);
 
@@ -371,15 +393,16 @@ const RENDER = {
     const x = t => left + (w - left - 8) * (t - m.start) / (m.end - m.start);
     g.font = "11px system-ui";
     for (const s of Object.values(STAGE)) {
+      if (s.all || m.data.every(d => d[2] === "nap")) continue;
       g.fillStyle = C.dim; g.fillText(s.name, 2, 4 + rowH * (s.level + .5) + 4);
       g.strokeStyle = C.line; g.beginPath(); g.moveTo(left, 4 + rowH * (s.level + 1)); g.lineTo(w, 4 + rowH * (s.level + 1)); g.stroke();
     }
     let prev = null;
     for (const [t0, t1, name] of m.data) {
       const s = STAGE[name]; if (!s) continue;
-      if (prev) { g.strokeStyle = "rgba(216, 243, 236, .25)"; g.beginPath(); g.moveTo(x(t0), 4 + rowH * (prev.level + .5)); g.lineTo(x(t0), 4 + rowH * (s.level + .5)); g.stroke(); }
+      if (prev && !prev.all && !s.all) { g.strokeStyle = "rgba(216, 243, 236, .25)"; g.beginPath(); g.moveTo(x(t0), 4 + rowH * (prev.level + .5)); g.lineTo(x(t0), 4 + rowH * (s.level + .5)); g.stroke(); }
       g.fillStyle = s.color; g.shadowColor = s.color; g.shadowBlur = 8;
-      g.fillRect(x(t0), 4 + rowH * s.level + 3, Math.max(1, x(t1) - x(t0)), rowH - 6); g.shadowBlur = 0;
+      g.fillRect(x(t0), 4 + rowH * s.level + 3, Math.max(1, x(t1) - x(t0)), (s.all ? rowH * 4 : rowH) - 6); g.shadowBlur = 0;
       prev = s;
     }
     g.fillStyle = C.dim;
@@ -413,14 +436,14 @@ function metrics() {
         chart: d && { kind: "line", data: d.temp, ...dayX, gap: 7200000, pad: .3 }, note: "直近 24 時間（体温ではありません）" },
     ],
     night: n ? [
-      { key: "stages", label: "睡眠の段階", value: () => dur(Math.round((n.end - n.start) / 60000)), unit: "",
+      { key: "stages", label: "睡眠の段階", value: () => dur(slept(n)), unit: "",
         chart: { kind: "stages", data: n.stages, ...nightX }, note: `${hm(n.start)} → ${hm(n.end)}`,
-        legend: Object.entries(STAGE).map(([k, s]) => [s.color, `${s.name} ${dur(n.minutes[k] || 0)}`]) },
-      { key: "spo2", label: "SpO2 最低", value: () => Math.round(n.spo2[0]), unit: "%", bad: n.spo2[0] < 92,
+        legend: Object.entries(STAGE).filter(([k]) => k === "nap" ? n.minutes.nap : !napped(n)).map(([k, s]) => [s.color, `${s.name} ${dur(n.minutes[k] || 0)}`]) },
+      { key: "spo2", label: "SpO2 最低", value: () => whole(n.spo2[0]), unit: "%", bad: n.spo2[0] != null && n.spo2[0] < 92,
         chart: { kind: "line", data: n.spo2_series, band: [92, 100], ...nightX, gap: 900000 }, note: "夜間の血中酸素（92% 未満を赤）" },
-      { key: "hr", label: "夜間の心拍", value: () => `${n.hr[0]}–${n.hr[1]}`, unit: "bpm",
+      { key: "hr", label: "夜間の心拍", value: () => pair(n.hr), unit: "bpm",
         chart: { kind: "line", data: n.hr_series, ...nightX, gap: 900000, pad: 3 }, note: "5 分平均" },
-      { key: "breath", label: "呼吸数", value: () => `${Math.round(n.breath[0])}–${Math.round(n.breath[1])}`, unit: "回/分" },
+      { key: "breath", label: "呼吸数", value: () => pair(n.breath), unit: "回/分" },
       { key: "hrv", label: "HRV", value: () => n.hrv, unit: "ms" },
       { key: "wake", label: "目覚め", value: () => n.wake_count, unit: "回" },
       { key: "turn", label: "寝返り", value: () => n.turn_over, unit: "回" },
@@ -488,16 +511,18 @@ function drawMain(page) {
 
 function fillHeroes() {
   const n = B && B.night, d = B && B.day, wk = (B && B.week) || [];
-  $("n-score").textContent = n ? n.score : "--";
-  $("n-sub").textContent = n ? `${dur(Math.round((n.end - n.start) / 60000))}（${hm(n.start)} → ${hm(n.end)}） · SpO2 最低 ${Math.round(n.spo2[0])}%` : "記録がありません";
+  $("n-score").textContent = n ? n.score ?? "--" : "--";
+  $("n-sub").textContent = n ? `${dur(slept(n))}（${hm(n.start)} → ${hm(n.end)}${n.parts > 1 ? `、${n.parts} 回に分けて` : ""}） · SpO2 最低 ${whole(n.spo2[0])}%${napped(n) ? " · バンドが「仮眠」とした眠りなので、段階は分かりません" : ""}` : "記録がありません";
   $("d-steps").textContent = d ? num(d.steps_total) : "--";
   $("d-sub").textContent = d ? `安静時心拍 ${d.resting_hr ?? "--"} bpm · 活動 ${num(d.calories)} kcal` : "記録がありません";
   $("w-rest").textContent = avg(wk.map(x => x.resting_hr)) ?? "--";
   $("w-sub").textContent = wk.length ? `安静時心拍の平均 · 睡眠 平均 ${dur(avg(wk.map(x => x.sleep_minutes)))} · 歩数 平均 ${num(avg(wk.map(x => x.steps)))}` : "記録がありません";
-  $("source").innerHTML = B ? `記録: ${B.device && /fake/i.test(B.device) ? "<b>架空のデータ</b>（デモ）" : (B.device || "")} · ${new Date(B.data_until).toLocaleString("ja-JP")} まで` : "";
+  $("source").innerHTML = B ? `記録: ${B.device} · ${new Date(B.data_until).toLocaleString("ja-JP")} まで` : "";
 }
 function renderAll() {
-  M = metrics(); fillHeroes(); drawPaper();
+  M = metrics();
+  for (const p of PAGES) M[p] = M[p].filter(m => !(B && B.none || []).includes(m.key)); // what this band cannot measure
+  fillHeroes(); drawPaper();
   PAGES.forEach(p => { renderTiles(p); if (p !== "now" || !isLive()) drawMain(p); });
 }
 
@@ -599,12 +624,13 @@ function readPaper() {
 $("paper").addEventListener("scroll", readPaper, { passive: true });
 
 /* ---------- tabs and swipe ---------- */
-const pages = $("pages"), tabs = [...document.querySelectorAll("#tabs button")];
-tabs.forEach(b => b.onclick = () => pages.scrollTo({ left: pages.clientWidth * Number(b.dataset.i), behavior: "smooth" }));
-pages.addEventListener("scroll", () => {
-  const i = Math.round(pages.scrollLeft / pages.clientWidth);
-  tabs.forEach((b, j) => b.classList.toggle("on", i === j));
-}, { passive: true });
+const pages = $("pages"), tabs = [...document.querySelectorAll("#tabs button")], sheets = [...pages.children], seen = () => sheets.filter(x => !x.hidden);
+const turn = (i, behavior = "smooth") => pages.scrollTo({ left: pages.clientWidth * seen().indexOf(sheets[i]), behavior });
+const mark = () => { const i = sheets.indexOf(seen()[Math.round(pages.scrollLeft / (pages.clientWidth || 1))]); tabs.forEach((b, j) => b.classList.toggle("on", i === j)); };
+tabs.forEach(b => b.onclick = () => turn(Number(b.dataset.i)));
+pages.addEventListener("scroll", mark, { passive: true });
+// "Now" is there only while a heart beats in it. Otherwise the page opens on the day.
+function nowPage(on) { if (sheets[0].hidden === !on) return; sheets[0].hidden = tabs[0].hidden = !on; turn(on ? 0 : 2, "instant"); mark(); renderAll(); }
 window.addEventListener("resize", () => { PAGES.forEach(p => { if (p !== "now" || !isLive()) drawMain(p); }); drawPaper(); });
 
 /* ---------- sweep strip (schematic, not an ECG) ---------- */
@@ -645,51 +671,126 @@ function frame() {
     const heart = $("heart"); heart.classList.remove("beat"); void heart.getBBox(); heart.classList.add("beat");
     updateValues("now");
   }
-  if (isLive()) drawMain("now");
-  drawSweep(now);
+  if (!sheets[0].hidden) { if (isLive()) drawMain("now"); drawSweep(now); }
   requestAnimationFrame(frame);
 }
 
-/* ---------- band and demo ---------- */
+/* ---------- the band ---------- */
 // Heart Rate Measurement (0x2A37): flags bit 0 says whether the value is 8 or 16 bits.
 const parse = dv => dv.getUint8(0) & 1 ? dv.getUint16(1, true) : dv.getUint8(1);
+const hex = dv => Array.from(new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength), x => x.toString(16).padStart(2, "0")).join(" ");
+function wire(text, same) { // same: rewrite the last line (a running count)
+  const box = $("wire"), at = new Date();
+  let row = same && box.lastChild;
+  if (!row) { row = document.createElement("div"); box.append(row); }
+  row.textContent = `${at.toLocaleTimeString("ja-JP", { hour12: false })}.${String(at.getMilliseconds()).padStart(3, "0")}  ${text}`;
+  while (box.childNodes.length > 24) box.firstChild.remove();
+  if (box.hidden) { box.hidden = false; $("status").scrollIntoView({ block: "end" }); } // keep it in sight above the button
+}
+// The first try after an earlier connection often hangs: short tries instead of one long one.
+async function reach(mine) {
+  for (let n = 1; device === mine; n++) {
+    setMode("", `つないでいます（${n} 回目）…`);
+    let timer;
+    const from = Date.now(), count = () => `GATT CONNECT  #${n}  ${((Date.now() - from) / 1000).toFixed(2)} s`;
+    wire(count());
+    const ticking = setInterval(() => wire(count(), true), 90);
+    try {
+      const server = await Promise.race([mine.gatt.connect(), new Promise((_, ng) => { timer = setTimeout(() => ng(new Error("10 秒でつながらない")), 10000); })]);
+      clearInterval(ticking); wire(`LINK UP  ${Date.now() - from} ms`);
+      return server;
+    } catch (e) {
+      clearInterval(ticking); wire(`TIMEOUT  ${e.message}`); mine.gatt.disconnect();
+      if (n === 5) throw e;
+      if (device === mine) setMode("", `つながりません（${n} 回目）。3 秒おいてやり直します。バンドの画面を点けておいてください。`);
+      await new Promise(ok => setTimeout(ok, 3000));
+    } finally { clearTimeout(timer); }
+  }
+  return null;
+}
+addEventListener("pagehide", () => { if (device) device.gatt.disconnect(); });
 async function connect() {
   stop();
   if (!navigator.bluetooth) { setMode("", "このブラウザは Bluetooth を使えません。Android の Chrome で開いてください。"); return; }
   try {
-    setMode("", "バンドを選んでください（バンドで「心拍数データ共有」を入れておく）…");
-    device = await navigator.bluetooth.requestDevice({ filters: [{ services: ["heart_rate"] }] });
-    device.addEventListener("gattserverdisconnected", () => setMode("", "切れました。もう一度「バンドにつなぐ」を押してください。"));
-    const server = await device.gatt.connect();
-    const ch = await (await server.getPrimaryService("heart_rate")).getCharacteristic("heart_rate_measurement");
-    ch.addEventListener("characteristicvaluechanged", e => add(parse(e.target.value)));
+    setMode("", "バンドを選んでください（バンドの設定で「心拍数データの送信」を入れておく）");
+    device = await navigator.bluetooth.requestDevice({ filters: [{ services: ["heart_rate"] }, { namePrefix: "HUAWEI Band HR" }], optionalServices: ["heart_rate"] });
+    wire(`FOUND  ${device.name || "(no name)"}`);
+    const mine = device; // "stop" or another "connect" drops it
+    const server = await reach(mine);
+    if (!server) return;
+    mine.addEventListener("gattserverdisconnected", () => { if (device === mine) setMode("", "切れました。もう一度「バンドにつなぐ」を押してください。"); });
+    const service = await server.getPrimaryService("heart_rate");
+    wire(`SERVICE  ${service.uuid}`);
+    const ch = await service.getCharacteristic("heart_rate_measurement");
+    wire(`CHARACTERISTIC  ${ch.uuid}`);
+    ch.addEventListener("characteristicvaluechanged", e => { const v = e.target.value; wire(`2A37 ← ${hex(v)}   HR ${parse(v)}`); add(parse(v)); });
     await ch.startNotifications();
-    setMode("live", `つながりました: ${device.name || "名前なし"}`);
+    wire("NOTIFY ON");
+    setMode("live", `つながりました: ${mine.name || "名前なし"}`);
   } catch (e) { setMode("", `つなげませんでした: ${e.message}`); }
 }
-function demo() {
-  stop();
-  let v = 72, phase = 0;
-  setMode("demo", "架空の心拍です。40 秒ごとに一度、高くなります。");
-  demoTimer = setInterval(() => {
-    phase++;
-    const target = phase % 40 > 18 && phase % 40 < 34 ? 134 : 70;
-    v += (target - v) * 0.22 + (Math.random() - 0.5) * 2.5;
-    add(Math.round(v));
-  }, 1000);
-}
 function stop() {
-  if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
   if (device && device.gatt.connected) device.gatt.disconnect();
   device = null;
   setMode("", "止まっています。");
 }
-$("connect").onclick = connect; $("demo").onclick = demo; $("stop").onclick = stop;
+// The band belongs to the phone: a PC must not offer to take it.
+const canConnect = !!navigator.bluetooth && /Android/.test(navigator.userAgent);
+$("connect").onclick = connect; $("stop").onclick = stop;
 
+// A real person with a band (this phone's records), or a dummy person with a dummy band (?band=DUMMY-01). Never mixed.
+async function person(id) {
+  const t = Clinic.table(localStorage, Date.now()), row = t[id]; let f = null, g = null;
+  if (row && !/^DUMMY-/.test(id)) {
+    setMode("", "届いた記録を開いています…"); $("connect").hidden = true; $("where").hidden = true; $("chip").querySelector("span").textContent = "記録"; nowPage(false);
+    if (row.key) g = await Inbox.fetch(id, row);
+    f = (await Inbox.load(id)).r;
+    if (g && ["net", "bad", "other"].includes(g.state)) { $("alert").classList.add("on"); $("alertText").textContent = "新しい記録を受け取れていません。一覧で理由を確かめてください"; }
+  }
+  const now = Date.now(), band = f ? Clinic.real(f, now, BandRecords.bundle, id) : Clinic.dummies(now).find(x => x.id === id), p = band && row && Clinic.join([band], t)[0];
+  if (!p) { location.replace("clinic.html"); return; }
+  const why = Clinic.judge(p, now).reasons.map(x => x.text).join("、");
+  B = BandRecords.bundle(f || Clinic.records(p, now), now) || {};
+  B.device = f ? "患者さんのバンド" : "見本のバンド"; B.none = f ? ["temp"] : ["temp", "stress", "breath", "hrv", "turn", "snore"];
+  if (B.night && now - B.night.end > 36 * 3600000) B.night = null; // an old night is not "last night"
+  B.data_until = B.data_until || p.last;
+  const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+  document.title = `${p.name}${f ? "" : "（見本）"}`;
+  $("who").hidden = false;
+  $("who").innerHTML = `<a href="clinic.html" target="vital-list">← 一覧へ</a><b>${esc(p.name)}</b>${f ? "" : `<span class="dummy">見本</span>`}<span>${p.age == null ? "" : p.age + " 歳・"}${esc(p.why)}</span>${why ? `<span class="why">${why}</span>` : ""}<a href="clinic.html#${p.id}">30 日・メモ・印刷</a>`;
+  $("connect").hidden = true; $("stop").style.display = "none";
+  renderAll();
+  const still = () => { samples.length = 0; setMode("", `${p.last ? `${md(p.last)} ${hm(p.last)} までに届いた記録です。` : ""}患者さんが「見せる」を押している間だけ、今の心拍がここで動きます。`); $("chip").querySelector("span").textContent = "記録"; nowPage(false); };
+  if (!f) {
+    if (!p.live) return still();
+    for (let t = now - (WINDOW_SEC - 1) * 1000; t < now; t += 1000) samples.push({ t, v: Clinic.heart(p, t) });
+    nowPage(true); setMode("live", "患者さんが、今の心拍を見せています（見本の人の、作り物の心拍です）。");
+    const beat = () => add(Clinic.heart(p, Date.now())); beat(); dummyTimer = setInterval(beat, 1000); return;
+  }
+  still(); if (!row.key) return;
+  // The patient shows the heart rate of this moment: every 2 seconds the last two minutes come.
+  const is = Inbox.watcher(); let on = "", last = 0;
+  for (;;) {
+    const l = await Inbox.live(Clinic.table(localStorage, Date.now())[id]), go = is(l);
+    if (go === "on" && l && l.live && l.sent !== last) { last = l.sent; const end = l.live[l.live.length - 1], shift = Date.now() - end[0]; samples.length = 0; l.live.slice(0, -1).forEach(([t, v]) => samples.push({ t: t + shift, v })); add(end[1]); }
+    if (go !== on) { on = go; if (on === "on") { nowPage(true); setMode("live", "患者さんが、今の心拍を見せています。"); } else if (on === "cut") { setMode("", "途切れています。患者さんのスマホで、ページを前に出すと戻ります。"); $("chip").querySelector("span").textContent = "途切れ"; $("idle").querySelector(".word").textContent = "途切れています"; $("hint").textContent = "患者さんのスマホで、ページを前に出すと戻ります"; } else still(); }
+    await new Promise(ok => setTimeout(ok, 2000));
+  }
+}
+function real() {
+  const show = () => { B = BandRecords.bundle(BandRecords.load(localStorage)); renderAll(); return !!B; };
+  const any = show();
+  addEventListener("storage", e => { if (e.key === BandRecords.KEY) show(); });
+  if (canConnect) return;
+  if (!any) { location.replace("clinic.html"); return; } // nobody's band here: choose a person
+  $("connect").hidden = true; $("hint").textContent = "バンドには、スマホ（Android の Chrome）でつなぎます";
+}
 renderAll();
 requestAnimationFrame(frame);
-fetch("_data.json", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(b => { if (b) { B = b; renderAll(); } }).catch(() => {});
-if (q.get("demo") === "1") demo();
+if (q.has("demo")) location.replace("live.html?band=DUMMY-06"); // the address in articles already published
+else if (q.get("band")) person(q.get("band"));
+else real();
 </script>
 </body>
 </html>

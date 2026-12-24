@@ -13,7 +13,8 @@ This is a reference implementation. It has only the minimum; whatever more a use
 - Not included: login, monitoring, emergency alerts. Records arrive about once a day, to look back on at the next visit  
 - Where responsibility ends: vital provides the way to read the band's records, and the pages. How the band itself is operated, what it shows and how well it measures are its maker's  
 - There is no list of supported bands. What we know: it worked with one HUAWEI Band 11 on 2026-12-24. Whether to support another band is for the user (the clinic) to decide, and so is changing the program for it  
-- To go on from here: "測った値をファイルに出す" on band.html gives a JSON file to use anywhere. For its form, see `web/records.js`  
+- One page for each kind of user of the phone: band.html for the patient, band_dev.html for whoever changes this program (it shows the talk with the band, and sends nothing). They share only the talk itself, `web/link.js`  
+- To go on from here: "測った値をファイルに出す" on band_dev.html gives a JSON file to use anywhere. For its form, see `web/records.js`  
 
 ## Delivery  
 
@@ -73,4 +74,4 @@ Put the pages on a server: `tools/vital_server_setup.sh jibundev-vital vital.jib
 ## License  
 
 AGPL-3.0 (`LICENSE`). Use it, change it, make money with it. If you hand out a changed version, or let people use it over a network, show them its source on the same terms.  
-How to talk with the band (`web/huawei.js`, `web/hichain.js`, `web/records.js`) was written by reading the source of [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge) (AGPL-3.0).  
+How to talk with the band (`web/huawei.js`, `web/hichain.js`, `web/link.js`, `web/records.js`) was written by reading the source of [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge) (AGPL-3.0).  

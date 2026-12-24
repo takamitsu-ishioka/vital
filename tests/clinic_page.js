@@ -16,7 +16,7 @@ function open(hash, box = {}) {
 for (const f of ["clinic.html", "live.html"]) assert.deepEqual([...fs.readFileSync(path.join(__dirname, "../web", f), "utf8").matchAll(/<script src="(\w+)\.js/g)].map((m) => m[1]), ["huawei", "records", "clinic", "box", "inbox", ...(f === "clinic.html" ? ["qr"] : [])], f);
 const count = (s, x) => s.split(x).length - 1;
 let p = open("");
-assert.match(p.html, /確認が要る患者さんは 5 人です/); assert.equal(count(p.html, "<tr data-id"), 10); assert.equal(count(p.html, 'class="dummy">見本'), 10); assert.equal(count(p.html, "live.html?band=DUMMY-"), 10);
+assert.match(p.html, /確認が要る患者さんは 6 人です/); assert.equal(count(p.html, "<tr data-id"), 10); assert.equal(count(p.html, 'class="dummy">見本'), 10); assert.equal(count(p.html, "live.html?band=DUMMY-"), 10);
 for (let i = 1; i <= 10; i++) assert.match(open("#DUMMY-" + String(i).padStart(2, "0")).html, /<h1>.+<\/h1> <span class="dummy">見本/);
 // A real person: on the same list, without the tag; a name is shown as text, never run as HTML, and never put in an address.
 const now = Date.now(), t = K.table({ getItem: () => null }, now); t[K.HERE] = { ...K.NOBODY, name: "<i>名</i>" }; t["DUMMY-01"].name = "改名";

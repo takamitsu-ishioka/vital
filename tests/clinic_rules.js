@@ -12,7 +12,7 @@ assert.equal(j((d, b) => { if (b > 3) d.rest = d.spo2 = d.sleep = d.steps = null
 const two = j((d, b) => { if (b < 3) { d.rest = 80; d.spo2 = 85; } }), one = j((d, b) => { if (b < 3) d.rest = 80; });
 assert.ok(K.checked(one, { mark: K.mark(one) })); assert.ok(!K.checked(two, { mark: K.mark(one) })); assert.ok(!K.checked(j(), { mark: "" })); // a new reason undoes the check mark
 const dummies = K.patients(NOW).map((p) => ({ ...p, judge: K.judge(p, NOW), done: false })), by = Object.fromEntries(dummies.map((p) => [p.id, p.judge.level]));
-assert.deepEqual(by, { "DUMMY-01": "high", "DUMMY-02": "high", "DUMMY-03": "silent", "DUMMY-04": "mid", "DUMMY-05": "mid", "DUMMY-06": "ok", "DUMMY-07": "ok", "DUMMY-08": "few", "DUMMY-09": "ok", "DUMMY-10": "ok" });
+assert.deepEqual(by, { "DUMMY-01": "high", "DUMMY-02": "high", "DUMMY-03": "silent", "DUMMY-04": "mid", "DUMMY-05": "mid", "DUMMY-06": "ok", "DUMMY-07": "ok", "DUMMY-08": "few", "DUMMY-09": "mid", "DUMMY-10": "ok" });
 assert.deepEqual(K.order(dummies).slice(0, 4).map((p) => p.id), ["DUMMY-06", "DUMMY-02", "DUMMY-01", "DUMMY-03"]); // who shows the heart now, then who needs a look; same level: the earlier visit first
 { const quiet = { ...dummies.find((p) => p.judge.level === "ok"), id: "BAND-01", dummy: false }; assert.equal(K.order([...dummies, quiet])[0].id, "BAND-01"); assert.equal(K.order([...dummies, { ...quiet, done: true }])[0].id, "BAND-01"); } // a real person never sinks below the dummies
 assert.ok(dummies.every((p) => p.dummy === true));
@@ -48,3 +48,17 @@ for (const h of Array.from({ length: 96 }, (_, i) => i / 4)) { // every quarter 
   assert.equal(K.join(bands, {})[0].name, "名前なし");
 }
 console.log("ok: live = list, rules, order, check marks, dummy and real people");
+
+{ // The rhythm: what was counted, then a question. Too few good beats: no question, and never "it is fine".
+  const p = K.patients(NOW).find((x) => x.id === "DUMMY-09"), R = require("../web/records.js"), text = (x) => K.judge(x, NOW).reasons.map((r) => r.text).join();
+  assert.match(text(p), /7 回、大きくずれた。いつもの不整脈でしょうか？$/); assert.match(text({ ...p, why: "" }), /ずれた。不整脈でしょうか？$/);
+  assert.equal(text({ ...p, beats: { sure: false, off: 9 } }), ""); assert.equal(text({ ...p, beats: { sure: true, off: 2 } }), "");
+  const made = R.bundle(K.records(p, NOW), NOW).day.beats; assert.equal(made.off, 7); assert.ok(made.sure);
+  const f = { minutes: { [NOW - 60000]: { hr: 70 } }, sleep: {}, beats: { [NOW - 50000]: [[800, 1], [810, 1]] } }; assert.deepEqual(K.readFile(JSON.stringify(f)).beats[NOW - 50000], [[800, 1], [810, 1]]); assert.throws(() => K.readFile(JSON.stringify({ ...f, beats: { [NOW]: ["<b>"] } })));
+  console.log("ok: rhythm asks, does not answer"); }
+
+{ // HRV over the night, and the band's own level of disturbed breathing (1 to 4, nothing else gets in).
+  const R = require("../web/records.js"), r = K.records(K.patients(NOW)[5], NOW), n = R.bundle(r, NOW).night, t = n.start + 3600000; assert.equal(n.apnea, null); assert.deepEqual(n.hrv_series, []);
+  const v = R.bundle({ ...r, hrv: { [t]: 41, [t + 3600000]: 45, [n.end + 60000]: 50 }, apnea: { [n.end]: 2, [t]: 1 } }, NOW).night; assert.deepEqual(v.hrv_series.map((x) => x[1]), [41, 45]); assert.equal(v.apnea, 2);
+  const f = (a) => JSON.stringify({ minutes: { [t]: { hr: 70 } }, sleep: {}, apnea: { [t]: a } }); assert.equal(K.readFile(f(3)).apnea[t], 3); assert.throws(() => K.readFile(f(9)));
+  console.log("ok: HRV over the night, breathing level"); }

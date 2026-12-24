@@ -5,7 +5,7 @@
 (function (root) {
   "use strict";
   const DAY = 86400000, DAYS = 30;
-  const RULE = { rest: 10, restDays: 3, spo2: 90, spo2Nights: 2, sleepLess: 90, stepsRatio: 0.5, silentHours: 24, needDays: 7 };
+  const RULE = { rest: 10, restDays: 3, spo2: 90, spo2Nights: 2, sleepLess: 90, stepsRatio: 0.5, silentHours: 24, off: 3, needDays: 7 };
   const LEVEL = { high: 0, silent: 1, mid: 2, unreg: 3, wait: 3, few: 4, ok: 5, stopped: 6 };
   const median = (l) => { const a = [...l].sort((x, y) => x - y), n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2) : null; };
   const mean = (l) => (l.length ? l.reduce((a, b) => a + b, 0) / l.length : null);
@@ -24,6 +24,8 @@
     if (spo2.length >= RULE.spo2Nights) r.push({ code: "spo2", high: true, text: "夜の SpO2 が " + RULE.spo2 + "% を下回った（3 晩のうち " + spo2.length + " 晩、最低 " + Math.min(...spo2) + "%）" });
     if (u.sleep != null && sleep != null && sleep <= u.sleep - RULE.sleepLess) r.push({ code: "sleep", text: "睡眠が短い（普段 " + hm(u.sleep) + " → " + hm(sleep) + "）" });
     if (u.steps != null && steps != null && steps <= u.steps * RULE.stepsRatio) r.push({ code: "steps", text: "歩く量が半分以下（普段 " + Math.round(u.steps).toLocaleString("ja-JP") + " → " + Math.round(steps).toLocaleString("ja-JP") + " 歩）" });
+    // What was counted, then a question: the answer is the doctor's.
+    if (p.beats && p.beats.sure && p.beats.off >= RULE.off) r.push({ code: "beats", text: "脈の間隔が、1 分間に " + p.beats.off + " 回、大きくずれた。" + (/不整脈/.test(p.why || "") ? "いつもの" : "") + "不整脈でしょうか？" });
     if (r.length) return { level: r.some((x) => x.high) ? "high" : "mid", usual: u, reasons: r };
     if (Object.values(u).some((v) => v == null)) return { level: "few", usual: u, reasons: [{ code: "few", text: "記録がまだ少なく、普段と比べられない" }] };
     return { level: "ok", usual: u, reasons: [] };
@@ -49,8 +51,8 @@
     });
     return t;
   }
-  // The files that band.html writes, carried by hand. FILES: where they were kept before inbox.js (moved from there once).
-  const FILES = "vital.bands", KINDS = ["minutes", "sleep", "stress", "hrv"], STAGES = ["awake", "rem", "light", "deep", "nap"];
+  // The files that band.html and band_dev.html write, carried by hand. FILES: where they were kept before inbox.js (moved from there once).
+  const FILES = "vital.bands", KINDS = ["minutes", "sleep", "stress", "hrv", "apnea", "beats"], STAGES = ["awake", "rem", "light", "deep", "nap"];
   const files = (store) => { try { const f = JSON.parse(store.getItem(FILES)); if (f && typeof f === "object") return f; } catch (e) { /* broken: none */ } return {}; };
   function readFile(text, empty = false) { // only numbers get in, whatever the file says
     const bad = () => { throw new Error("測った値のファイル（vital_records.json）ではありません"); }, ok = Number.isFinite, obj = (x) => x && typeof x === "object" && !Array.isArray(x);
@@ -62,7 +64,8 @@
         if (!/^\d{12,14}$/.test(t)) bad();
         if (k === "minutes") r[k][t] = nums(v);
         else if (k === "sleep") { const n = nums(v); if (!ok(n.start) || !ok(n.end) || !Array.isArray(v.stages) || !v.stages.every((s) => Array.isArray(s) && ok(s[0]) && ok(s[1]) && STAGES.includes(s[2]))) bad(); r[k][t] = { ...n, stages: v.stages.map((s) => s.slice(0, 3)) }; }
-        else if (ok(v)) r[k][t] = v; else bad();
+        else if (k === "beats") { if (!Array.isArray(v) || v.length > 400 || !v.every((x) => Array.isArray(x) && ok(x[0]) && ok(x[1]))) bad(); r[k][t] = v.map((x) => x.slice(0, 2)); }
+        else if (ok(v) && (k !== "apnea" || [1, 2, 3, 4].includes(v))) r[k][t] = v; else bad();
       }
     }
     if (!empty && !Object.keys(r.minutes).length && !Object.keys(r.sleep).length) throw new Error("ファイルに記録が入っていません");
@@ -91,7 +94,7 @@
         return d;
       });
       const visit = new Date(today); visit.setDate(visit.getDate() + visitIn);
-      return { id, dummy: true, live: id === "DUMMY-06", seed: age, pulse: days[DAYS - 1].rest, wearer: { name, age, why, visit: ymd(visit), key: null, phone: null }, days, last: opt.silent ? now - opt.silent * DAY - 5 * 3600000 : Math.max(+morning, now - Math.round(5 + rnd() * 50) * 60000) };
+      return { id, dummy: true, beats: opt.off ? { sure: true, off: opt.off } : null, live: id === "DUMMY-06", seed: age, pulse: days[DAYS - 1].rest, wearer: { name, age, why, visit: ymd(visit), key: null, phone: null }, days, last: opt.silent ? now - opt.silent * DAY - 5 * 3600000 : Math.max(+morning, now - Math.round(5 + rnd() * 50) * 60000) };
     };
     return [
       make("DUMMY-01", "架空 一郎", 72, "高血圧", 5, [62, 95, 400, 6200], (d, b) => { if (b < 4) { d.rest += 15 - b; d.steps *= 0.6; d.steps = Math.round(d.steps); } }),
@@ -102,7 +105,7 @@
       make("DUMMY-06", "例題 六郎", 76, "高血圧", 3, [60, 95, 430, 4900]),
       make("DUMMY-07", "架空 七海", 39, "健診の後の経過", 20, [58, 97, 400, 9100]),
       make("DUMMY-08", "見本 八雲", 63, "高血圧", 0, [65, 96, 395, 7200], () => {}, { days: 4 }),
-      make("DUMMY-09", "例題 九重", 70, "不整脈の経過", 8, [63, 95, 405, 5600]),
+      make("DUMMY-09", "例題 九重", 70, "不整脈の経過", 8, [63, 95, 405, 5600], () => {}, { off: 7 }),
       make("DUMMY-10", "架空 十和", 54, "高血圧・糖尿病", 15, [67, 96, 370, 6400]),
     ];
   }
@@ -116,7 +119,8 @@
       const b = bundle({ minutes: cut(r.minutes, to - 1.5 * DAY, to), sleep: Object.fromEntries(Object.entries(r.sleep).filter(([, n]) => n.end >= to - DAY && n.end < to)), stress: {}, hrv: {} }, to), n = b && b.night, any = b && b.day.hr.length;
       return { t: +morning, rest: any ? b.day.resting_hr : null, spo2: n ? n.spo2[0] : null, sleep: n ? n.sleep_minutes : null, steps: any ? b.day.steps_total : null };
     });
-    return { id, file: id !== HERE, dummy: false, days, last: Math.max(...times) };
+    const b = bundle(r, now);
+    return { id, file: id !== HERE, dummy: false, beats: b && b.day.beats, days, last: Math.max(...times) };
   }
   // The heart rate at a moment (null: nothing comes).
   function heart(p, t) {
@@ -128,7 +132,7 @@
   // The last 8 days in the form of the band's own records (records.js), so that live.html draws them as it draws real ones.
   function records(p, now) {
     let seed = p.seed * 7919; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
-    const r = { read: now, minutes: {}, sleep: {}, stress: {}, hrv: {} }, FIVE = 300000, HOUR = 3600000;
+    const r = { read: now, minutes: {}, sleep: {}, stress: {}, hrv: {}, beats: {} }, FIVE = 300000, HOUR = 3600000;
     p.days.slice(-8).forEach((d, i, list) => {
       if (d.rest == null) return;
       const to = now - (list.length - 1 - i) * DAY, from = to - DAY, end = d.t, wake = 10, start = end - (d.sleep + wake) * 60000;
@@ -152,6 +156,10 @@
         r.minutes[t] = m;
       }
     });
+    if (p.beats) { // a beat too early, then a longer wait, every now and then
+      const l = [], base = Math.round(60000 / (p.pulse + 8)); for (let i = 0; i < 68; i++) l.push([base + Math.round(rnd() * 40 - 20), 1]);
+      const odd = p.beats.off; for (let i = 0; i < odd; i++) l[8 + i * 8][0] = Math.round(base * (i % 2 ? 1.35 : 0.68)); r.beats[Math.min(p.last, now - 60000)] = l;
+    }
     return r;
   }
   root.Clinic = { FILES, files, readFile, nextId, KEY, HERE, NOBODY, dummies, table, join, toTsv, fromTsv, ymd, real, heart, records, RULE, DAYS, judge, usual, mark, checked, order, patients, hm };

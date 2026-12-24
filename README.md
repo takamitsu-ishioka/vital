@@ -13,7 +13,8 @@ JibunDev で作った「動く商品サンプル」の 1 つ（デモ。医療�
 - 付けない: ログイン、見張り、急変の知らせ。記録は 1 日に 1 回ほど届くもので、診察で振り返るためにある  
 - 責任の境界: vital は、バンドの記録の読み方と画面を渡す。バンド本体の操作・表示・測定の精度は、メーカーの責任  
 - 対応機種の一覧は作らない。確かめた事実: 2026-12-24 に HUAWEI Band 11 の 1 本で動いた。ほかのバンドに対応するかを決めるのも、そのために書き換えるのも、使う人（病院）  
-- 続きの作り方: band.html の「測った値をファイルに出す」で JSON を取り出し、好きな所で使う。形は `web/records.js` を見る  
+- スマホのページは、使う人ごとに分ける: 患者は band.html、このプログラムを直す人は band_dev.html（通信の記録が見える。どこにも送らない）。バンドと話す手順だけを `web/link.js` で共有する  
+- 続きの作り方: band_dev.html の「測った値をファイルに出す」で JSON を取り出し、好きな所で使う。形は `web/records.js` を見る  
 
 ## 届け方  
 
@@ -82,4 +83,4 @@ tools/vital_page_build.sh 'バイタル（デモ）' 45 120 < _fake/samples.tsv 
 ## ライセンス  
 
 AGPL-3.0（`LICENSE`）。使うのも、書き換えるのも、商売に使うのも自由。書き換えた版を配ったり、ネットワーク越しに使わせたりするときは、その中身も同じ条件で見せること。  
-バンドとの話し方（`web/huawei.js`・`web/hichain.js`・`web/records.js`）は、[Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge)（AGPL-3.0）のプログラムを読んで書いた。  
+バンドとの話し方（`web/huawei.js`・`web/hichain.js`・`web/link.js`・`web/records.js`）は、[Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge)（AGPL-3.0）のプログラムを読んで書いた。  

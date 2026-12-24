@@ -30,6 +30,26 @@
   }
 
   // The sleep file: a 32-byte head, then records of 32 bytes + summary (TLV) + stages (little-endian seconds, stage, 3 spare).
+  // Beat by beat, for one minute: the time since the beat before (ms) and how well it was seen (0 = not). -> [[ms, quality]]
+  const BEATS = { ms: 60000, offer: 120000 };
+  async function readBeats(io, cut) {
+    const out = [];
+    io.on("19,5", (it) => { for (const x of H.tlvAll(H.tlvDecode(H.tlvGet(it, 0x82) || none), 0x83)) { const r = H.tlvDecode(x), ms = num(r, 4); if (ms !== undefined) out.push([ms, num(r, 5) || 0]); } return true; });
+    try { await io.put(0x19, 1, H.tlvEncode([[1, B(3)]])); await Promise.race([new Promise((ok) => setTimeout(ok, BEATS.ms)), cut]); }
+    finally { io.on("19,5", null); await Promise.race([io.put(0x19, 1, H.tlvEncode([[1, B(4)]])).catch(() => {}), new Promise((ok) => setTimeout(ok, 3000))]); }
+    return out;
+  }
+  // Which beats came early or late: more than a fifth away from the middle one of the ten around it. A count, not a diagnosis.
+  // The band also sends empty places (0 ms): they are not beats, and say nothing about how well it saw.
+  function rhythm(list) {
+    const good = list.filter((x) => x[1] > 0 && x[0] >= 300 && x[0] <= 2500), points = []; let at = 0, off = 0;
+    good.forEach(([ms], i) => {
+      const near = [...good.slice(Math.max(0, i - 5), i), ...good.slice(i + 1, i + 6)].map((y) => y[0]).sort((a, b) => a - b), odd = near.length >= 4 && Math.abs(ms - near[Math.floor(near.length / 2)]) > near[Math.floor(near.length / 2)] / 5;
+      at += ms; if (odd) off++; points.push([at, ms, odd]);
+    });
+    return { good: good.length, ms: at, off, sure: at >= 45000, points }; // sure: the beats we have fill three quarters of the minute
+  }
+
   const SLEEP = { 700013686: "asleep", 700013298: "bed", 700013973: "rise", 700013156: "wake", 700013786: "valid", 700013245: "score", 700013721: "snore",
     700013436: "hrMin", 700013502: "hrMax", 700013340: "spo2Min", 700013026: "spo2Max", 700013646: "breathMin", 700013492: "breathMax",
     700013878: "hrv", 700013635: "wakes", 700013670: "turns", 700013580: "hrAvg", 700013468: "spo2Avg", 700013886: "breathAvg" };
@@ -161,10 +181,10 @@
   }
 
   // Keeping. Keyed by time, so reading the same hours twice changes nothing.
-  const blank = () => ({ minutes: {}, sleep: {}, stress: {}, hrv: {}, emotion: {}, apnea: {}, read: 0 });
+  const blank = () => ({ minutes: {}, sleep: {}, stress: {}, hrv: {}, emotion: {}, apnea: {}, beats: {}, read: 0 });
   function load(store) { try { return { ...blank(), ...JSON.parse(store.getItem(KEY) || "{}") }; } catch (e) { return blank(); } }
   function save(store, r, now) {
-    for (const k of ["minutes", "sleep", "stress", "hrv", "emotion", "apnea"]) for (const t of Object.keys(r[k])) if (Number(t) < now - KEEP_DAYS * DAY) delete r[k][t];
+    for (const k of ["minutes", "sleep", "stress", "hrv", "emotion", "apnea", "beats"]) for (const t of Object.keys(r[k])) if (Number(t) < now - KEEP_DAYS * DAY) delete r[k][t];
     r.read = now; store.setItem(KEY, JSON.stringify(r));
   }
   // Read everything. One kind failing does not stop the others. from: a day before the last reading, or two weeks.
@@ -187,8 +207,8 @@
 
   // Shaping for live.html (the same form as tools/vital_bundle_build.py). Only measured values; what is missing is null or empty.
   function bundle(r, now = Date.now()) {
-    const rows = (k) => Object.entries(r[k]).map(([t, v]) => [Number(t), v]).sort((a, b) => a[0] - b[0]);
-    const all = rows("minutes"), stress = rows("stress"), hrv = rows("hrv"), nights = rows("sleep").map(([, n]) => n);
+    const rows = (k) => Object.entries(r[k] || {}).map(([t, v]) => [Number(t), v]).sort((a, b) => a[0] - b[0]);
+    const all = rows("minutes"), stress = rows("stress"), hrv = rows("hrv"), apnea = rows("apnea"), nights = rows("sleep").map(([, n]) => n);
     if (!all.length && !nights.length) return null;
     const within = (list, a, b) => list.filter(([t]) => t >= a && t < b), of = (list, k) => list.filter(([, m]) => m[k] !== undefined).map(([t, m]) => [t, m[k]]);
     const group = (list, width, how) => { const g = new Map(); for (const [t, v] of list) { const s = t - t % width; g.set(s, [...(g.get(s) || []), v]); } return [...g].map(([t, vs]) => [t, how === "sum" ? vs.reduce((a, b) => a + b, 0) : Math.round(vs.reduce((a, b) => a + b, 0) / vs.length)]); };
@@ -204,7 +224,7 @@
       for (const [a, b, s] of stages) minutes[s] = (minutes[s] || 0) + Math.round((b - a) / 60000);
       return { start: j.start, end: j.end, parts: p.length, sleep_minutes: Math.round(p.reduce((a, n) => a + mins(n), 0)), stages, minutes, score: main.score ?? null,
         hr: [low([...pick("hrMin"), ...hr.map((x) => x[1])]), high([...pick("hrMax"), ...hr.map((x) => x[1])])], spo2: [low([...pick("spo2Min"), ...o.map((x) => x[1])]), high([...pick("spo2Max"), ...o.map((x) => x[1])])],
-        breath: [low(pick("breathMin")), high(pick("breathMax"))], hrv: main.hrv || null, wake_count: add("wakes"), turn_over: add("turns"), snore: add("snore"), hr_series: group(hr, 300000), spo2_series: o };
+        breath: [low(pick("breathMin")), high(pick("breathMax"))], hrv: main.hrv || null, hrv_series: within(hrv, j.start, j.end), apnea: high(within(apnea, j.start, j.end + 1).map((x) => x[1])), wake_count: add("wakes"), turn_over: add("turns"), snore: add("snore"), hr_series: group(hr, 300000), spo2_series: o };
     };
     const until = Math.max(all.length ? all[all.length - 1][0] : 0, nights.length ? nights[nights.length - 1].end : 0);
     const d0 = now - DAY, d = within(all, d0, now + 1), rest = of(d, "rest");
@@ -213,14 +233,16 @@
       const a = within(all, +at, +next), slept = joined.filter((j) => j.end >= +at && j.end < +next).map(show), main = slept.sort((x, y) => y.sleep_minutes - x.sleep_minutes)[0];
       days.push({ t: +at, steps: a.length ? total(of(a, "steps")) : null, resting_hr: low(of(a, "rest").map((x) => x[1])), sleep_score: main ? main.score : null, sleep_minutes: main ? main.sleep_minutes : null });
     }
+    const beats = rows("beats").filter(([t]) => t <= now).map(([t, l]) => ({ t, ...rhythm(l) })), lastBeats = beats.filter((b) => b.t >= d0).pop() || null;
+    for (const [i, day] of days.entries()) { const l = beats.filter((b) => b.sure && b.t >= day.t && b.t < (days[i + 1] ? days[i + 1].t : Infinity)); day.off = l.length ? Math.max(...l.map((b) => b.off)) : null; }
     const w0 = now - 7 * DAY, w = within(all, w0, now + 1);
     return { generated: r.read, data_until: until, device: "HUAWEI Band 11（このスマホで読み出し）", none: ["temp"],
       now: { spo2: latest(of(all, "spo2")), stress: latest(stress), temp: null }, night: joined.length ? show(joined[joined.length - 1]) : null,
       day: { start: d0, end: now, hr: group(of(d, "hr"), 300000), steps: group(of(d, "steps"), 3600000, "sum"), steps_total: total(of(d, "steps")), calories: Math.round(total(of(d, "cal")) / 1000),
-        resting_hr: rest.length ? rest[rest.length - 1][1] : null, stress: within(stress, d0, now + 1), temp: [], spo2: of(d, "spo2"), hrv: within(hrv, d0, now + 1) },
+        resting_hr: rest.length ? rest[rest.length - 1][1] : null, stress: within(stress, d0, now + 1), temp: [], spo2: of(d, "spo2"), hrv: within(hrv, d0, now + 1), beats: lastBeats },
       week: days, timeline: { start: w0, end: now, stages: joined.flatMap((j) => j.parts.flatMap((n) => n.stages)).filter(([a]) => a >= w0), hr: group(of(w, "hr"), 300000), spo2: of(w, "spo2"), steps: group(of(w, "steps"), 3600000, "sum"), stress: within(stress, w0, now + 1), temp: [] } };
   }
 
-  root.BandRecords = { parseMinute, parseMinutes, parseSleep, parseStress, parseDict, readMinutes, readFile, readDict, readAll, load, save, bundle, KEY };
+  root.BandRecords = { BEATS, readBeats, rhythm, parseMinute, parseMinutes, parseSleep, parseStress, parseDict, readMinutes, readFile, readDict, readAll, load, save, bundle, KEY };
   if (typeof module !== "undefined") module.exports = root.BandRecords;
 })(typeof globalThis !== "undefined" ? globalThis : this);

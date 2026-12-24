@@ -34,6 +34,7 @@ function store(send, room = 100) {
       const n = H.readUint(H.tlvGet(H.tlvDecode(g(0x81)), 2));
       return T([[0x81, T([[2, H.u16(n)], [3, H.u32(M0 + n * 3600)], ...minutes[n].map(([k, x]) => [0x84, T([[5, B(k)], [6, H.unhex(x)]])])])]]);
     }
+    if (service === 0x19 && command === 1) { if (g(1)[0] === 3) for (const l of [[[800, 1], [810, 1]], [[1200, 2], [0, 0]]]) send(0x19, 5, T([[0x82, T(l.map(([ms, q]) => [0x83, T([[4, H.u16(ms)], [5, B(q)]])]))]])); return null; }
     if (service === 0x2c && command === 1) { const n = new TextDecoder().decode(g(1)); return T([[1, g(1)], [2, g(2)], [3, B(7)], [4, H.u32((store.now = files[n]).length)]]); }
     if (service === 0x2c && command === 3) return T([[1, B(7)], [2, B(3)], [3, H.u16(40)], [4, H.u32(room)], [5, B(1)]]);
     if (service === 0x2c && command === 4) { const at = H.readUint(g(2)), n = H.readUint(g(3)); assert.ok(n <= room); for (let i = at; i < at + n; i += 40) send(0x2c, 5, H.concat(B(7), H.u32(i), B(0), store.now.slice(i, Math.min(i + 40, at + n))), true); return null; }
@@ -72,6 +73,14 @@ if (require.main === module) (async () => {
     const n = R.parseSleep(H.concat(new Uint8Array(32), sleep(M0, [[30, 5]], []), sleep(M0 + 1920, [[63, 5]], [])), true), sl = Object.fromEntries(n.map((x) => [x.start, x])), day = { minutes: { [M0 * 1000]: { hr: 70 } }, sleep: sl, stress: {}, hrv: {} }, v = R.bundle({ ...R.load(ls), ...day }, NOW).night;
     assert.deepEqual(v.minutes, { nap: 93 }); assert.equal(v.sleep_minutes, 93); assert.equal(v.score, null); assert.equal(v.parts, 2);
 require("../web/clinic.js"); assert.deepEqual(Object.values(globalThis.Clinic.readFile(JSON.stringify(day)).sleep).map((x) => x.stages[0][2]), ["nap", "nap"]); }
+  { // Beat by beat.
+    R.BEATS.ms = 60; assert.deepEqual(await R.readBeats(io, new Promise(() => {})), [[800, 1], [810, 1], [1200, 2], [0, 0]]); assert.equal(hooks["19,5"], null);
+    const even = Array.from({ length: 60 }, (_, i) => [800 + (i % 3) * 20, 1]), at = (l, i, v) => l.map((x, k) => (k === i ? v : x));
+    assert.equal(R.rhythm(even).off, 0); assert.ok(R.rhythm(even).sure); const odd = R.rhythm(at(at(even, 20, [520, 1]), 21, [1100, 1])); assert.equal(odd.off, 2); assert.deepEqual(odd.points.filter((x) => x[2]).map((x) => x[1]), [520, 1100]);
+    assert.equal(R.rhythm(at(even, 20, [520, 0])).off, 0); assert.equal(R.rhythm(even.slice(0, 20)).sure, false); assert.equal(R.rhythm(even.map((x, i) => [x[0], i % 2])).sure, false); assert.equal(R.rhythm([]).good, 0); // badly seen beats are not counted as odd ones
+    { // As the real band did: more empty places than beats. They change nothing; a far-off beat among them is still odd.
+      const l = even.flatMap((x, i) => [i === 30 ? [1360, 1] : x, [0, 0], [0, 0]]), x = R.rhythm(l); assert.equal(x.off, 1); assert.ok(x.sure); assert.equal(x.good, 60); }
+    const v = R.bundle({ ...R.load(ls), beats: { [NOW - 1000]: even, [NOW - 3 * 86400000]: at(even, 9, [500, 1]) } }, NOW); assert.equal(v.day.beats.off, 0); assert.deepEqual(v.week.map((x) => x.off).filter((x) => x != null), [1, 0]); assert.equal(b.day.beats, null); }
   // The band refuses a file: the rest is still read, and the same hours are asked for again next time.
   const kept2 = {}, ls2 = { getItem: (k) => kept2[k] ?? null, setItem: (k, v) => { kept2[k] = v; } }, bad = [];
   await R.readAll({ ...io, request: async (sv, c, x) => (sv === 0x2c ? H.tlvDecode(T([[0x7f, H.u32(100007)]])) : io.request(sv, c, x)) }, ls2, able, (t, c) => c === "bad" && bad.push(t), NOW);

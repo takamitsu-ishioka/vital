@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VITAL — バンドとの対話（観測）</title>
+<title>VITAL — バンドの記録を病院に送る</title>
 <style>
 body{margin:0;background:#101614;color:#e6efe9;font:15px/1.6 system-ui,sans-serif}
 main{max-width:760px;margin:auto;padding:16px}
@@ -11,9 +11,7 @@ h1{font-size:20px;margin:4px 0 8px}
 p{color:#a9b8af;margin:4px 0 12px}
 button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #3d5247;background:#1d2a24;color:#e6efe9;margin:0 8px 8px 0}
 button:disabled{opacity:.4}
-#log{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a0f0d;border:1px solid #2b3a33;border-radius:8px;padding:10px;font:12px/1.5 ui-monospace,monospace;min-height:200px}
-#bar{position:sticky;bottom:0;background:#101614;border-top:1px solid #2b3a33;padding:8px 0 0}
-.patient{display:none}.for-patient .patient{display:block}.for-patient .maker,.for-patient #log,.for-patient #last,.for-patient #body,.for-patient #agree,.for-patient #read,.for-patient #bpm,.for-patient #go:disabled,.for-patient #bar,.asking #go,.asking #now,.asking #clinic,.for-patient #now.done~#go{display:none!important}details{margin:28px 0;color:#a9b8af}summary{cursor:pointer;padding:6px 0}.for-patient #go,#again,#show,#unshow{width:100%;font-size:20px;padding:14px 22px;background:#1f7a52;font-weight:700}
+#go:disabled,.asking #go,.asking #now,.asking #clinic,#now.done~#go{display:none!important}details{margin:28px 0;color:#a9b8af}summary{cursor:pointer;padding:6px 0}#go,#again,#beat,#show,#unshow{width:100%;font-size:20px;padding:14px 22px;background:#1f7a52;font-weight:700}
 #now{margin:0 0 14px;padding:12px 16px;border-radius:12px;border:2px solid #3d5247;background:#16201b}#now b,#now span,#now small{display:block}#nowWho,#nowSec{font-size:14px;color:#a9b8af}#nowText{font-size:20px;font-weight:700}#nowNext{font-size:15px;color:#c9d6ce}
 #now.busy{border-color:#5aa9ff}#now.busy #nowWho::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:3px solid #5aa9ff;border-right-color:transparent;border-radius:50%;animation:turn 1s linear infinite}@keyframes turn{to{transform:rotate(1turn)}}
 #now.you{border-color:#ffd28a}#now.you #nowWho{color:#ffd28a}#now.show{border-color:#ff8a80}#now.show #nowText{font-size:44px;line-height:1.2}#now.done{border-color:#8fd6a8}#now.done #nowWho{color:#8fd6a8}#now.bad{border-color:#ff8a80}#now.bad #nowWho{color:#ff8a80}
@@ -23,37 +21,25 @@ section{margin:0 0 14px;padding:12px 16px;border:1px solid #3d5247;border-radius
 </head>
 <body>
 <main>
-<h1 class="maker">バンドとの対話（観測）</h1><h1 class="patient">バンドの記録を病院に送る</h1>
-<p class="maker">HUAWEI のバンドに、自作の手順で話しかけます。挨拶 → 認証 → 記録の設定 → たまった記録の読み出し、の順に進みます。読んだ記録（心拍・SpO2・歩数・睡眠など）は、このスマホの中だけに置き、<a href="live.html" style="color:#8fd6a8">心拍ライブ</a>の画面に出ます。合鍵はこのスマホの中だけに置き、記録には出しません。つまずいたら「記録を写す」で写して、開発者に渡してください。</p>
+<h1>バンドの記録を病院に送る</h1>
 <div id="now" class="you"><b><span id="nowWho" style="display:inline"></span> <span id="nowSec" style="display:inline;font-weight:400" aria-hidden="true"></span></b><span role="status"><span id="nowText"></span><small id="nowNext"></small></span></div>
-<button id="go">バンドにつなぐ</button><button id="again" class="main" hidden>もう一度送る</button><button id="show" class="main" hidden>今の心拍を見せる</button><button id="unshow" class="main" hidden>見せるのをやめる</button><b id="bpm" style="font-size:3em;margin:0 .4em">--</b>
+<button id="go" hidden>バンドにつなぐ</button><button id="again" class="main" hidden>もう一度送る</button><button id="beat" class="main" hidden>脈のリズムを測る（1 分）</button><button id="show" class="main" hidden>今の心拍を見せる</button><button id="unshow" class="main" hidden>見せるのをやめる</button>
 <section id="ask" hidden><h2>病院に記録を送りますか？</h2>
-<p>送るもの: このバンドで、これから測る心拍・SpO2・歩数・睡眠・ストレス・HRV。<br>送らないもの: 名前、これより前の記録。<br>暗号にして送るので、読めるのは QR コードを出した病院だけです。いつでもやめられます。やめると、その先は送りません。それまでに送った分は病院に残ります。</p>
+<p>送るもの: このバンドで、これから測る心拍・SpO2・歩数・睡眠・ストレス・HRV・眠っている間の呼吸の乱れ。押したときだけ測る、脈のリズム。<br>送らないもの: 名前、これより前の記録。<br>暗号にして送るので、読めるのは QR コードを出した病院だけです。いつでもやめられます。やめると、その先は送りません。それまでに送った分は病院に残ります。</p>
 <p><b>急な異変を知らせるものではありません。</b>具合が悪いときは、待たずに病院へ電話してください。</p>
 <button id="yes" class="main">送る</button><button id="no">送らない</button></section>
-<details id="clinic" hidden><summary>そのほか</summary><p id="sent"></p><button id="quit">送るのをやめる</button><button id="out2">測った値をファイルに出す</button><button id="copy3">通信の記録を写す（困ったとき）</button></details>
-<button id="copy" class="maker">記録を写す</button><button id="last" hidden>前回の記録を写す</button>
-<div id="log"></div>
-<div id="bar"><button id="copy2" class="maker">記録を写す</button><button id="out">測った値をファイルに出す</button><button id="read" hidden>記録を読み直す</button><button id="body" hidden>体の情報を送る</button><button id="agree" hidden>HUAWEI の規約に同意する（バンドに伝える）</button></div>
+<details id="clinic"><summary>そのほか</summary><p id="sent"></p><button id="quit" hidden>送るのをやめる</button><button id="out">測った値をファイルに出す</button></details>
 </main>
 <script src="huawei.js?v=15"></script>
 <script src="hichain.js?v=15"></script>
-<script src="records.js?v=17"></script>
+<script src="link.js?v=1"></script>
+<script src="records.js?v=22"></script>
 <script src="box.js?v=4"></script>
 <script>
 "use strict";
-const H = window.Huawei, logEl = document.getElementById("log");
-function log(text, cls) {
-  const line = document.createElement("div");
-  line.textContent = new Date().toTimeString().slice(0, 8) + " " + text;
-  if (cls) line.className = cls;
-  // Follow the newest line, unless the reader has scrolled up to look at something.
-  const page = document.documentElement, follow = page.scrollHeight - page.scrollTop - page.clientHeight < 120;
-  logEl.append(line);
-  if (follow) page.scrollTop = page.scrollHeight;
-  try { localStorage.setItem("band.log", (kept += line.textContent + "\n")); } catch (e) { /* full: the screen still has it */ }
-}
+// For the patient only. What happened is kept in this phone, without the values; band_dev.html on the same phone can show it.
 let kept = "";
+function log(text) { try { localStorage.setItem("band.log", (kept += new Date().toTimeString().slice(0, 8) + " " + text + "\n")); } catch (e) { /* full */ } }
 // The one place that says whose turn it is, what is going on, and what comes next.
 // busy: the phone works, wait (the seconds move, so it is not stuck) | you: press or do something | done | bad
 const WHO = { busy: "スマホが作業中。待ってください", you: "あなたの番です", show: "今、病院に見せています", done: "終わりました", bad: "うまくいきませんでした" };
@@ -66,262 +52,55 @@ function tell(kind, text, next = "", step = 0) {
 }
 function seconds() { document.getElementById("nowSec").textContent = told.kind === "busy" ? Math.floor((Date.now() - told.at) / 1000) + " 秒" : ""; }
 setInterval(seconds, 1000);
-const PRESS = "「バンドにつなぐ」を押してください", NEAR = "バンドをスマホの近くに置いてください。画面はこのままで";
-const before = localStorage.getItem("band.log");
-// What LinkParams' answer means (names from reading Gadgetbridge).
-function explainLinkParams(items) {
-  const g = (t) => H.tlvGet(items, t);
-  const n = (t) => (g(t) ? H.readUint(g(t)) : undefined);
-  const nonce = g(5);
-  const info = {
-    protocolVersion: n(1), sliceSize: n(2), mtu: n(3), interval: n(4),
-    authVersion: nonce ? nonce[1] : undefined, serverNonce: nonce ? H.hex(nonce.slice(2, 18)) : undefined,
-    deviceSupportType: n(7), authAlgo: n(8), bondState: n(9), encryptMethod: n(0x0c)
-  };
-  const t = info.deviceSupportType;
-  info.authBranch = t === undefined || t === 0 ? "normal（PIN なし、固定の値で認証）"
-    : "HiChain（supportType " + t + "。次に SecurityNegotiation で full か Lite かが決まる）";
-  return info;
-}
-// A band chosen once needs no choosing again, where Chrome remembers it. The list itself is Chrome's: we cannot change how it looks.
-let forgetful = false; // the remembered one did not answer: next time, choose
-async function known() { try { return (!forgetful && (await navigator.bluetooth.getDevices()).find((d) => /^HUAWEI/.test(d.name) && !/Band HR/i.test(d.name))) || null; } catch (e) { return null; } }
+const PRESS = "「バンドにつなぐ」を押してください";
 let mustChoose = true;
-async function choosing() { mustChoose = !(await known()); if (told.text === PRESS) ready(); }
+async function choosing() { mustChoose = !(await BandLink.known()); if (told.text === PRESS) ready(); }
+let beatNext = false; // the rhythm button was pressed after we had hung up: connect again and go straight to measuring
 async function go() {
-  document.getElementById("go").disabled = true; let running = true, lost = false, over = false, link0 = null, cut = () => {}; const cutOff = new Promise((ok) => { cut = () => ok(false); });
+  const straight = beatNext; beatNext = false; el("beat").hidden = true; el("go").hidden = false; el("go").disabled = true; let s = null;
   try {
-    log("バンドを探しています…"); const kept1 = await known();
-    if (!kept1) tell("you", "つなぐバンドをタップして、「ペア設定」をタップしてください", "出てこないときは、バンドの画面を点けて少し待ちます", 1);
-    const device = kept1 || await navigator.bluetooth.requestDevice({
-      filters: [{ namePrefix: "HUAWEI" }, { services: [H.SERVICE] }],
-      optionalServices: [H.SERVICE, "heart_rate", "device_information", "battery_service"]
-    });
-    log("見つけた: " + device.name + (kept1 ? "（前に選んだバンド）" : "")); tell("busy", "バンドにつないでいます", NEAR, 1); link0 = device;
-    addEventListener("pagehide", () => device.gatt.disconnect());
-    let gatt;
-    for (let n = 1; !gatt; n++) {
-      try {
-        gatt = await Promise.race([device.gatt.connect(), new Promise((_, ng) => setTimeout(() => ng(new Error("10 秒でつながらない")), 10000))]);
-      } catch (e) {
-        device.gatt.disconnect();
-        if (n === (kept1 ? 2 : 5)) { forgetful = !!kept1; throw e; }
-        log("つながらない（" + n + " 回目）: " + e.message + "。3 秒おいてやり直す。バンドの画面を点けておいてください", "bad"); tell("busy", "つながらないので、やり直しています（" + (n + 1) + " 回目。" + (kept1 ? 2 : 5) + " 回まで）", "バンドの画面を点けて、スマホに近づけてください", 1);
-        await new Promise((ok) => setTimeout(ok, 3000));
+    s = await BandLink.open({ log, tell });
+    if (s.broadcasting) return await showNow(s.gatt, s.cutOff);
+    await read(s);
+    // The records are with the clinic. While we are still connected, the rhythm of the pulse can be measured, if the patient likes.
+    if (!s.lost && told.kind === "done" && s.does(0x19, 1)) {
+      s.over = true; const R = window.BandRecords, CLOSE = "このページは閉じてかまいません", HOW = "1 分、腕を机に置いて動かさずにいます"; let yes = straight;
+      if (!yes) {
+        const press = new Promise((ok) => { el("beat").onclick = () => ok(true); });
+        tell("done", told.text, CLOSE + "。脈のリズムも測れます。" + HOW); el("go").hidden = true; el("beat").hidden = false;
+        yes = await Promise.race([press, s.cutOff, new Promise((ok) => setTimeout(() => ok(false), R.BEATS.offer))]);
       }
-    }
-    log("つながった", "ok");
-    const services = await gatt.getPrimaryServices();
-    log("サービス: " + services.map((s) => s.uuid).join(", "));
-    const svc = await gatt.getPrimaryService(H.SERVICE);
-    const write = await svc.getCharacteristic(H.WRITE), notify = await svc.getCharacteristic(H.NOTIFY);
-    // Messages: an answer goes to whoever waits for (service, command); the rest is logged.
-    const none = new Uint8Array(0), B = (...x) => Uint8Array.from(x);
-    const reader = new H.Reader(), waiting = new Map(), hooks = new Map(), link = { key: null, counter: 0, slice: 0xf4, mtu: 244 };
-    const quiet = new Set(["1,28", "1,2c", "7,b", "2c,5"]); // pairing secrets and the wearer's records: never print these bodies
-    const name = (m) => m.service.toString(16) + "," + m.command.toString(16);
-    const SECRET = { "1,1": [9], "1,33": [5, 9], "1,7": [9, 0x1e, 0x22, 0x23, 0x29], "34,1": [5, 6] }; // serial, device id, address, signatures
-    const hidden = (n, t) => (SECRET[n] || []).includes(t);
-    const show = (items, n) => { for (const [t, v] of items) log("    " + t.toString(16).padStart(2, "0") + " = " + (hidden(n, t) && v.length > 1 ? "（個体の番号は出さない。" + v.length + " バイト）" : H.hex(v) + (v.length > 3 && v.every((x) => x > 31 && x < 127) ? " 「" + new TextDecoder().decode(v) + "」" : ""))); };
-    notify.addEventListener("characteristicvaluechanged", async (ev) => {
-      try {
-        for (const m of reader.push(new Uint8Array(ev.target.value.buffer))) {
-          const n = name(m), sealed = !m.raw || (m.body[0] === 0x7c && m.body[1] === 1 && m.body[2] === 1); // a file block may come either way
-          const body = link.key && sealed ? await H.open(m.body, link.key, true) : m.body;
-          const items = m.raw ? [] : H.tlvDecode(body);
-          if (hooks.has(n) && hooks.get(n)(m.raw ? body : items) !== false) continue; // records on their way: too many to print
-          log("← " + n + (body !== m.body ? "（暗号）" : "") + (waiting.has(n) ? "" : " バンドから"));
-          if (!quiet.has(n)) show(m.raw ? [[0, m.body]] : items, n);
-          if (waiting.has(n)) { waiting.get(n)(items); waiting.delete(n); }
-          // "Tell me about the phone": the band repeats this until it is answered.
-          else if (n === "1,10" && link.key && !items.some(([t]) => t === 0x7f)) await put(1, 0x10, H.tlvEncode(phoneInfo(items.map(([t]) => t))));
-        }
-      } catch (e) { log("  読み解けない: " + e.message, "bad"); }
-    });
-    await notify.startNotifications();
-    // We name no maker and no model. The app version is one the band accepts (the value Gadgetbridge uses).
-    function phoneInfo(tags) {
-      const known = { 2: none, 4: none, 8: new TextEncoder().encode("14"), 0x11: H.u32(1600103320), 0x15: none };
-      return tags.filter((t) => t !== 0 && t !== 0x0f).map((t) => [t, known[t] || B(0)]);
-    }
-    // One write at a time: the phone refuses a second one while the first is on its way.
-    let line = Promise.resolve();
-    const put = (...message) => { const turn = line.then(() => putNow(...message)); line = turn.catch(() => {}); return turn; };
-    async function putNow(service, command, body, plain) {
-      const b = link.key && !plain ? await H.seal(body, link.key, H.nextIv(link), true) : body;
-      for (const f of H.frames(service, command, b, link.slice)) for (let i = 0; i < f.length; i += link.mtu) await write.writeValueWithoutResponse(f.slice(i, i + link.mtu));
-      const n = service.toString(16) + "," + command.toString(16);
-      if (!quiet.has(n) || service === 1) log("→ " + n + (link.key && !plain ? "（暗号）" : ""));
-    }
-    const request = (service, command, body, ms) => new Promise((ok, ng) => {
-      const n = service.toString(16) + "," + command.toString(16);
-      const t = setTimeout(() => { waiting.delete(n); ng(new Error(n + " の返事が " + ms / 1000 + " 秒来ない")); }, ms);
-      waiting.set(n, Object.assign((x) => { clearTimeout(t); ok(x); }, { lost() { clearTimeout(t); ng(new Error("バンドとの接続が切れた")); } }));
-      put(service, command, body).catch((e) => { clearTimeout(t); waiting.delete(n); ng(e); });
-    });
-    device.addEventListener("gattserverdisconnected", () => {
-      lost = true; cut(); if (over) return; // we hung up ourselves
-      log("切れた", "bad"); if (!running) document.getElementById("go").disabled = false;
-      for (const [n, w] of waiting) { log("  待っていた返事: " + n); w.lost(); } waiting.clear();
-    });
-
-    const C = window.HiChain;
-    async function heart() {
-    // Heart rate: the standard Bluetooth service, used by the band's own broadcast setting.
-    try {
-      const hr = await (await gatt.getPrimaryService("heart_rate")).getCharacteristic("heart_rate_measurement");
-      hr.addEventListener("characteristicvaluechanged", (ev) => {
-        const v = ev.target.value, bpm = v.getUint8(0) & 1 ? v.getUint16(1, true) : v.getUint8(1);
-        document.getElementById("bpm").textContent = bpm; log("♥ " + bpm);
-      });
-      await hr.startNotifications(); log("心拍の購読を始めた", "ok");
-      setTimeout(() => { if (gatt.connected && document.getElementById("bpm").textContent === "--") log("60 秒たっても心拍が来ない。バンドの「設定」で心拍数の共有（HR Data Broadcasts）を入れてください", "bad"); }, 60000);
-    } catch (e) { log("標準の心拍: " + e.message, "bad"); }
-    }
-    // While the band's "broadcast" screen is open it calls itself "Band HR", gives the heart rate, and leaves our own talk unanswered.
-    // So the band itself says what is wanted: records to send, or the heart rate of this moment to show.
-    const broadcasting = async () => {
-      if (paired()) return await showNow(gatt, cutOff);
-      log("心拍を配る姿なので、心拍だけを受け取る。たまった記録を読むには、バンドを時計の画面に戻してから、つなぎ直してください", "ok");
-      tell("bad", "バンドが「心拍を配る」画面なので、記録を読めません", "バンドを時計の画面に戻してから、もう一度「バンドにつなぐ」を押してください"); return await heart();
-    };
-    if (/Band HR/i.test(device.name)) return await broadcasting();
-    let hello;
-    try { hello = await request(1, 1, H.tlvEncode([[1, none], [2, none], [3, none], [4, none]]), 8000); }
-    catch (e) { if (kept1 && !lost && await beating(gatt)) return await broadcasting(); throw e; } // a remembered band keeps its old name
-    const lp = explainLinkParams(hello);
-    log("認証の版 " + lp.authVersion + "、supportType " + lp.deviceSupportType);
-    link.slice = lp.sliceSize || link.slice; link.mtu = Math.min(lp.mtu || link.mtu, 512);
-    if (lp.deviceSupportType !== 4) throw Object.assign(new Error("この版は supportType 4 だけを扱う"), { name: "Unsupported" });
-
-    // Who we are, and the key from the first pairing. Both stay in this phone's browser.
-    let self = localStorage.getItem("band.self");
-    if (!self) { self = C.HEX(H.random(16)); localStorage.setItem("band.self", self); }
-    const slot = "band.token." + device.id;
-    const way = await C.negotiate(request, self, "Android");
-    log("認証の道: " + way.kind + "（" + way.authType + "）");
-    if (way.kind !== "hichain") throw Object.assign(new Error("HiChain Lite の道は、まだ書いていない"), { name: "Unsupported" });
-    let token = localStorage.getItem(slot) && H.unhex(localStorage.getItem(slot));
-    if (!token) {
-      const pin = await C.readPin(request, lp.authVersion, lp.encryptMethod);
-      log("PIN を受け取った（" + pin.length + " バイト）");
-      log("★ バンドの画面に確認が出たら、承認してください（60 秒待ちます）", "ok"); tell("you", "バンドの画面を見て、承認（✓）を押してください", "60 秒まで待ちます。承認すると、自動で先へ進みます", 2);
-      const tick = setInterval(() => log("  …バンドの返事を待っています"), 10000);
-      try { token = await C.handshake(request, 1, await C.sha256Hex(pin), self, log); } finally { clearInterval(tick); }
-      localStorage.setItem(slot, H.hex(token));
-    } else log("前回の合鍵を使う");
-    tell("busy", "バンドと確かめ合っています", NEAR, 2);
-    link.key = await C.handshake(request, 2, token, self, log);
-    log("認証できた。ここからは暗号で話す", "ok"); tell("busy", "バンドの設定を整えています", NEAR, 3);
-
-    // The first questions after pairing. One failure does not stop the rest.
-    const ask = async (what, s, c, body, use = () => {}) => { try { use(await request(s, c, body, 6000)); log(what + ": 返事あり", "ok"); } catch (e) { log(what + ": " + e.message, "bad"); } };
-    await ask("機種と版", 1, 7, H.tlvEncode([1, 2, 7, 9, 10, 0x11, 0x12, 0x16, 0x1a, 0x1d, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23].map((t) => [t, none])));
-    const off = -new Date().getTimezoneOffset();
-    await ask("時計を合わせる", 1, 5, H.tlvEncode([[1, H.u32(Math.floor(Date.now() / 1000))], [2, B(off < 0 ? -Math.trunc(off / 60) + 128 : Math.trunc(off / 60), Math.abs(off) % 60)]]));
-    await ask("電池", 1, 8, H.tlvEncode([[1, none]]));
-    // What can it do? First the services, then the messages of each service, then the "expanded" bits.
-    const kinds = Uint8Array.from([2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,29,32,34,35,36,37,38,39,42,43,45,46,48,50,51,52,53]), can = {};
-    const messages = { 0x01: "040708090a0d0e10111213141b1a1d21222324292a2b322e31303536372f", 0x02: "010405060708", 0x03: "010304", 0x04: "01", 0x05: "01", 0x06: "01", 0x07: "0103050708090a0e1013161517181b1c1d1e21222324252829061f", 0x08: "010203", 0x09: "010b0c0d0e0f", 0x0a: "01090a", 0x0b: "0103", 0x0c: "01", 0x0d: "01", 0x0f: "0103050607080a0b0c", 0x10: "01", 0x11: "01", 0x12: "01", 0x13: "01", 0x14: "01", 0x15: "01", 0x16: "010307", 0x17: "010406070b0c10121517", 0x18: "010204050609", 0x19: "0104", 0x1a: "0103070506", 0x1b: "010f191a", 0x1d: "0102030405060708090a", 0x20: "01020304090a", 0x22: "01", 0x23: "020b", 0x24: "0102030405060708090a0b0c", 0x25: "02040e", 0x26: "0203", 0x27: "010e", 0x2a: "0106", 0x2b: "12", 0x2d: "01", 0x2e: "010203", 0x30: "01", 0x32: "01", 0x33: "0102", 0x34: "01", 0x35: "0304" };
-    await ask("使える機能の種類", 1, 2, H.tlvEncode([[1, kinds]]), (r) => {
-      H.tlvGet(r, 2).forEach((v, i) => { if (v && messages[kinds[i]]) can[kinds[i]] = []; }); can[1] = [];
-    });
-    const queue = Object.keys(can).map(Number), room = link.slice - 32 - ((link.slice - 32) % 16) - 4;
-    while (queue.length) {
-      let body = new Uint8Array(0);
-      while (queue.length) {
-        const more = H.concat(body, H.tlvEncode([[2, B(queue[0])], [3, H.unhex(messages[queue[0]])]]));
-        if (more.length + 5 > room) break;
-        body = more; queue.shift();
+      if (yes) {
+        el("beat").hidden = el("go").hidden = true;
+        tell("busy", "脈のリズムを測っています（1 分）", "腕を机に置いて、動かさないでください。画面はこのままで"); const t = Date.now(), beats = await R.readBeats(s.io, s.cutOff), r = R.rhythm(beats), q = {}; for (const [, x] of beats) q[x] = (q[x] || 0) + 1;
+        log("1 拍ごとの間隔: " + beats.length + " 件（使える " + r.good + " 件、質の値 " + JSON.stringify(q) + "）", beats.length ? "ok" : "bad"); // counts only
+        if (s.lost) tell("bad", "途中でバンドと切れました。記録は病院に送ってあります", "バンドを近くに置いて、もう一度「脈のリズムを測る」を押してください");
+        else if (!r.good) tell("bad", "脈を読み取れませんでした。記録は病院に送ってあります", "バンドを手首にぴったり着けて、もう一度「脈のリズムを測る」を押してください");
+        else { const all = R.load(localStorage); all.beats[t] = beats; localStorage.setItem(R.KEY, JSON.stringify(all)); if (await send() && told.kind === "done") tell("done", "脈のリズムも、病院に送りました", CLOSE + "。もう一度測ることもできます。" + HOW); }
       }
-      await ask("使える電文", 1, 3, H.tlvEncode([[0x81, body]]), (r) => {
-        let s = 0;
-        for (const [t, v] of H.tlvDecode(H.tlvGet(r, 0x81))) {
-          if (t === 2) s = v[0];
-          if (t === 4) can[s] = [...H.unhex(messages[s])].filter((_, i) => v[i]);
-        }
-      });
+      // The button stays, however long the patient is away: from here on it connects again by itself.
+      if (el("again").hidden !== false) { el("go").hidden = true; el("beat").onclick = () => { beatNext = true; return go(); }; el("beat").hidden = false; }
     }
-    const does = (s, c) => (can[s] || []).includes(c);
-    let extra = new Uint8Array(0);
-    if (does(1, 0x37)) await ask("広げた能力", 1, 0x37, H.tlvEncode([[1, none]]), (r) => { extra = H.tlvGet(r, 1) || extra; });
-    const more = (n) => ((extra[n >> 3] || 0) >> (n & 7) & 1) === 1;
-    log("電文の対応: " + Object.entries(can).map(([s, c]) => Number(s).toString(16) + ":" + H.hex(Uint8Array.from(c))).join(" "));
-
-    // Finish the first set-up, so that the band leaves its QR code.
-    // Same order as Gadgetbridge; only what the band says it understands.
-    const say = (x) => new TextEncoder().encode(x);
-    if (does(0x1a, 5) && does(0x1a, 6)) await ask("アカウントは無い", 0x1a, 5, H.tlvEncode(more(0xac) ? [[1, B(0)], [3, B(1)]] : [[1, B(0)]]));
-    else if (does(0x1a, 1)) await ask("アカウントは無い", 0x1a, 1, H.tlvEncode([[1, none]]));
-    if (does(1, 0x31)) await ask("設定の状態", 1, 0x31, H.tlvEncode([1, 2, 3, 4, 5, 6].map((t) => [t, none])));
-    if (more(182)) await ask("こちらの能力", 1, 0x3f, H.tlvEncode([[1, H.unhex("fdf733fa2937")]]));
-    if (more(109)) await put(1, 0x3e, H.tlvEncode([[1, B(1)], [2, say(device.name)], [3, B(0)]])); // "I am the main phone": no answer comes
-    if (does(1, 0x12)) await ask("運動の種類", 1, 0x12, H.tlvEncode([[1, none]]));
-    if (does(1, 0x35)) await ask("つながった印", 1, 0x35, H.tlvEncode([[1, B(1)]]));
-    if (does(1, 0x1a)) await ask("左腕に着ける", 1, 0x1a, H.tlvEncode([[1, B(1)]]));
-    if (does(1, 0x32)) await ask("時間帯", 1, 0x32, H.tlvEncode([[1, H.u32(Math.floor(Date.now() / 1000))], [2, B(off < 0 ? -Math.trunc(off / 60) + 128 : Math.trunc(off / 60), Math.abs(off) % 60)], [3, say(Intl.DateTimeFormat().resolvedOptions().timeZone)]]));
-    await ask("言葉を日本語に", 0x0c, 1, H.tlvEncode([[1, say("ja-JP")], [2, B(0)]]));
-    if (does(1, 4)) await ask("年月日の順と 24 時間", 1, 4, H.tlvEncode([[0x81, H.tlvEncode([[2, B(1)], [3, B(2)]])]]));
-    // The wearer's body: typed by the owner, kept in this phone, sent only to the band, never logged.
-    const body = document.getElementById("body");
-    body.hidden = false;
-    body.onclick = async () => {
-      const typed = prompt("身長 cm, 体重 kg, 年齢（例: 170, 60, 50）。このスマホとバンドの中だけに置きます", localStorage.getItem("band.body") || "");
-      const [height, weight, age] = (typed || "").normalize("NFKC").split(/[,、\s]+/).map(Number);
-      if (!(height > 90 && height < 230 && weight > 20 && weight < 250 && age > 0 && age < 120)) return log("身長・体重・年齢の形が違うので、送らなかった", "bad");
-      localStorage.setItem("band.body", [height, weight, age].join(", "));
-      await ask("体の情報", 7, 2, H.tlvEncode([[1, B(height)], [2, B(Math.round(weight))], [3, B(age)], [6, B(Math.round(height * 0.42))], [7, B(Math.round(height * 0.83))]]));
-    };
-    // Telling the band "the terms are accepted" is the owner's act: only this button sends it.
-    const agree = document.getElementById("agree");
-    agree.hidden = false;
-    agree.onclick = async () => {
-      agree.disabled = true;
-      const now = say(String(Date.now())), one = (what) => [0x82, H.tlvEncode([[3, say(what)], [4, B(1)], [5, say("20230508-20230508-0-0")], [6, now]])];
-      log("持ち主が「同意する」を押した");
-      await ask("規約への同意を伝える", 1, 0x30, H.tlvEncode([[0x81, H.tlvEncode(["software_update_service_statement", "device_information_management", "user_license_agreement"].map(one))]]));
-      agree.disabled = false;
-    };
-
-    // From now on, let the band measure by itself, day and night (this uses more of its battery).
-    for (const [what, c, v] of [["睡眠を詳しく記録する", 0x16, B(1)], ["心拍を自動で測る", 0x17, B(1)], ["SpO2 を自動で測る", 0x24, B(1)], ["安静時の心拍を知らせる", 0x23, H.u32(1)]])
-      if (does(7, c)) await ask(what, 7, c, H.tlvEncode([[1, v]]));
-    // What it has stored so far. The log gets only counts, never the values.
-    const read = document.getElementById("read"), io = { request, put, on: (n, f) => (f ? hooks.set(n, f) : hooks.delete(n)) };
-    read.onclick = async () => {
-      read.disabled = true;
-      try {
-        log("たまった記録を読んでいます。バンドを近くに置いてください…"); tell("busy", "バンドにたまった記録を読んでいます", NEAR + "。たまっている分が多いと、何分かかかります", 4);
-        const n = await window.BandRecords.readAll(io, localStorage, { bedTime: more(199), hrv: more(235), emotion: more(206), apnea: more(107), since: (paired() || {}).since }, (text, cls) => { log(text, cls); if (cls === "ok") tell("busy", "バンドにたまった記録を読んでいます", "読めた: " + text + "。続けています", 4); });
-        const got = Object.values(n).some((x) => x > 0);
-        log(got ? "読み終わった。「心拍ライブ」の「昨夜」「1 日」「1 週間」「記録紙」を開いてください" : "記録はまだ無い。バンドを着けたまま過ごしてから、もう一度読んでください", "ok");
-        if (!paired()) tell(lost ? "bad" : "done", lost ? "途中でバンドと切れました" : got ? "記録を読み終わりました" : "新しい記録は、まだありません", lost ? "もう一度「バンドにつなぐ」を押してください。読めた分は残っています" : "「心拍ライブ」の「昨夜」「1 日」で見られます");
-        else if (await send() && lost && paired()) tell("bad", "途中でバンドと切れました。読めた分は病院に送りました", "もう一度「バンドにつなぐ」を押すと、続きを読みます");
-      } catch (e) { log("記録: " + e.message, "bad"); tell("bad", "記録を読めませんでした", "もう一度「バンドにつなぐ」を押してください"); } finally { read.disabled = false; }
-    };
-    read.hidden = false;
-    await read.onclick();
-    if (!paired() && !document.body.classList.contains?.("for-patient")) await heart(); // a patient is done here: hang up, so that the button works again
   } catch (e) {
-    log("失敗: " + e.name + ": " + e.message, "bad"); lost = true; if (link0) forgetful = true;
+    if (s) { log("失敗: " + e.name + ": " + e.message); BandLink.forget(); } // link.js has told the rest
     if (e.name === "NotFoundError") tell("you", "バンドが選ばれませんでした。もう一度「バンドにつなぐ」を押してください", "一覧に出ないときは、バンドの画面を点けて、スマホの Bluetooth がオンかを確かめてください");
     else if (e.name === "Unsupported") tell("bad", "このバンドには対応していません", "やり直しても同じです。病院に伝えてください"); // whether to support it, and the work, are the clinic's
     else tell("bad", "バンドとうまく話せませんでした", "バンドの画面を点けて近くに置き、もう一度「バンドにつなぐ」を押してください");
-  } finally {
-    running = false; choosing();
-    if (lost || paired() || document.body.classList.contains?.("for-patient")) { over = true; if (link0) link0.gatt.disconnect(); document.getElementById("go").disabled = false; }
-  }
+  } finally { if (s) s.close(); el("go").disabled = false; choosing(); }
+}
+// What the band has stored so far, then to the clinic. The log gets only counts, never the values.
+async function read(s) {
+  try {
+    tell("busy", "バンドにたまった記録を読んでいます", BandLink.NEAR + "。たまっている分が多いと、何分かかかります", 4);
+    await window.BandRecords.readAll(s.io, localStorage, { bedTime: s.more(199), hrv: s.more(235), emotion: s.more(206), apnea: s.more(107), since: paired().since }, (text, cls) => { log(text); if (cls === "ok") tell("busy", "バンドにたまった記録を読んでいます", "読めた: " + text + "。続けています", 4); });
+    if (await send() && s.lost && paired()) tell("bad", "途中でバンドと切れました。読めた分は病院に送りました", "もう一度「バンドにつなぐ」を押すと、続きを読みます");
+  } catch (e) { log("記録: " + e.message); tell("bad", "記録を読めませんでした", "もう一度「バンドにつなぐ」を押してください"); }
 }
 // Showing the heart rate of this moment to the clinic: only between "show" and "stop", or until the band goes back to the clock.
-async function pulse(gatt, use) {
-  const hr = await (await gatt.getPrimaryService("heart_rate")).getCharacteristic("heart_rate_measurement");
-  hr.addEventListener("characteristicvaluechanged", (ev) => { const v = ev.target.value, n = v.getUint8(0) & 1 ? v.getUint16(1, true) : v.getUint8(1); if (n) use(n); }); await hr.startNotifications();
-}
-const beating = (gatt) => Promise.race([new Promise((ok) => pulse(gatt, () => ok(true)).catch(() => ok(false))), new Promise((ok) => setTimeout(() => ok(false), 4000))]);
 async function showNow(gatt, cutOff) {
   const c = paired(), box = await window.Box.aside(c.key), s = [], press = (i) => new Promise((ok) => { el(i).hidden = false; el(i).onclick = () => ok(true); });
   let since = 0, note = ""; const face = () => { if (since) tell("show", s.length ? "♥ " + s[s.length - 1][1] : "♥ --", note); };
-  await pulse(gatt, (n) => { s.push([Date.now(), n]); if (s.length > 125) s.shift(); face(); });
+  await BandLink.pulse(gatt, (n) => { s.push([Date.now(), n]); if (s.length > 125) s.shift(); face(); });
   tell("you", "今の心拍を、病院に見せますか？", "見せ始めると、「やめる」を押すまで病院で見えます");
   const yes = await Promise.race([press("show"), cutOff]); el("show").hidden = true;
   if (!yes) return tell("done", "見せずに終わりました", "このページは閉じてかまいません");
@@ -339,7 +118,7 @@ async function showNow(gatt, cutOff) {
 const CLINIC = "vital.clinic", el = (i) => document.getElementById(i);
 function paired() { try { return JSON.parse(localStorage.getItem(CLINIC)); } catch (e) { return null; } }
 function showClinic(text) {
-  const c = paired(); el("clinic").hidden = !c; document.body.classList.toggle("for-patient", !!c || !el("ask").hidden); if (!c) return;
+  const c = paired(); el("quit").hidden = !c; if (!c) return void (el("sent").textContent = "");
   el("sent").textContent = text || (c.sent ? "最後に送った: " + new Date(c.sent).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "まだ送っていません");
 }
 const noBand = !navigator.bluetooth || !/Android/.test(navigator.userAgent); // the band belongs to the phone: a PC must not offer to take it
@@ -348,11 +127,11 @@ async function send() {
   const c = paired(); if (!c || sending) return false; sending = true;
   try {
     const all = window.BandRecords.load(localStorage), out = {};
-    for (const k of ["minutes", "sleep", "stress", "hrv"]) out[k] = Object.fromEntries(Object.entries(all[k]).filter(([t]) => Number(t) >= c.since && !(Number(t) >= c.until)));
+    for (const k of ["minutes", "sleep", "stress", "hrv", "apnea", "beats"]) out[k] = Object.fromEntries(Object.entries(all[k]).filter(([t]) => Number(t) >= c.since && !(Number(t) >= c.until)));
     el("again").hidden = true; el("go").hidden = noBand; showClinic(c.until ? "「やめる」を知らせています…" : "送っています…"); tell("busy", c.until ? "「やめる」を病院に知らせています" : "病院に送っています", "画面はこのままで", c.until ? 0 : 5);
     const l = await window.Box.letter(c.sign, (await window.Box.open(c.key)).id, c, out), how = await window.Box.put(c.key, l.text), now = paired(); if (!now || now.key !== c.key) return false; // changed meanwhile
     if (how === "gone" || c.until) {
-      localStorage.removeItem(CLINIC); showClinic(); document.body.classList.add("for-patient");
+      localStorage.removeItem(CLINIC); showClinic(); el("go").hidden = true;
       log(how === "gone" ? "病院が受け取りを終えました。もう送りません" : "送るのをやめました。病院にも知らせました", "ok"); tell("done", how === "gone" ? "病院が受け取りを終えました。もう送りません" : "送るのをやめました。病院にも知らせました", "このページは閉じてかまいません"); return true;
     }
     if (!now.until) localStorage.setItem(CLINIC, JSON.stringify({ ...now, sent: l.sent })); showClinic(); log("病院に送りました", "ok");
@@ -365,41 +144,35 @@ el("again").onclick = send;
 // The patient's will, signed: from this moment on, no more. What was sent before stays with the clinic.
 el("quit").onclick = async () => {
   const c = paired(); if (!c || c.until || !confirm("これから先の記録を、病院に送らないようにします。それまでに送った分は病院に残ります。")) return;
+  el("beat").hidden = true;
   localStorage.setItem(CLINIC, JSON.stringify({ ...c, until: Date.now() })); await send();
 };
 function arrive() {
   const m = /^#k=([A-Za-z0-9_-]{64})$/.exec(location.hash); if (!m) return; history.replaceState(null, "", location.pathname);
   const c = paired(); if (c && c.key === m[1]) return; // the same code again
-  el("ask").hidden = false; showClinic(); el("clinic").hidden = true; document.body.classList.add("asking");
+  el("ask").hidden = false; showClinic(); document.body.classList.add("asking");
   if (c) log("前に登録した病院があります。「送る」を押すと、新しいほうに切り替わります");
   const chosen = () => { el("ask").hidden = true; document.body.classList.remove("asking"); showClinic(); };
   el("no").onclick = () => { chosen(); ready(); };
   el("yes").onclick = async () => { if (paired() && !paired().until) { localStorage.setItem(CLINIC, JSON.stringify({ ...paired(), until: Date.now() })); await send(); } // tell the clinic before that it has ended
     localStorage.setItem(CLINIC, JSON.stringify({ key: m[1], since: Date.now(), sent: 0, sign: await window.Box.newSigner() })); chosen(); if (await send() && paired()) ready(); };
 }
-function ready() { tell("you", PRESS, mustChoose ? "次はバンドの名前が表示されます。つなぐバンドをタップしてください" : "バンドを近くに置いてください"); }
+function ready() {
+  el("beat").hidden = true; el("go").hidden = noBand || !paired();
+  if (noBand) tell("you", "このページは、スマホ（Android の Chrome）で開いてください", "PC からはバンドにつなげません");
+  else if (!paired()) tell("you", "病院の画面の QR コードを、スマホのカメラで読み取ってください", "読み取ると、このページが開き直して、次にすることが出ます");
+  else tell("you", PRESS, mustChoose ? "次はバンドの名前が表示されます。つなぐバンドをタップしてください" : "バンドを近くに置いてください");
+}
 document.addEventListener?.("visibilitychange", () => { if (!document.hidden && told.kind === "done" && paired() && Date.now() - told.at > 600000) ready(); }); // the page left open since yesterday
-ready(); arrive(); showClinic(); choosing(); if ((paired() || {}).until) send(); addEventListener("hashchange", arrive);
-document.getElementById("go").onclick = go;
-document.getElementById("last").hidden = !before;
-// The way out: whoever wants more than this page makes it from this file (JSON; the keys are times in ms).
-document.getElementById("out2").onclick = () => document.getElementById("out").onclick();
-document.getElementById("out").onclick = () => {
+el("go").onclick = go;
+// The patient's own way out (JSON; the keys are times in ms).
+el("out").onclick = () => {
   const all = localStorage.getItem(window.BandRecords.KEY);
-  if (!all) { tell("you", "測った値がまだありません。先に「バンドにつなぐ」を押してください"); return log("測った値がまだありません。先にバンドにつないでください"); }
+  if (!all) { tell("you", "測った値がまだありません。"); return log("測った値がまだありません。先にバンドにつないでください"); }
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([all], { type: "application/json" })); a.download = "vital_records.json";
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); log("測った値をファイルに出した（健康の記録です。渡す相手に気をつけてください）", "ok"); tell("done", "測った値をファイルに出しました（vital_records.json）", "スマホの「ダウンロード」にあります。健康の記録なので、渡す相手に気をつけてください");
 };
-document.getElementById("last").onclick = async () => { await navigator.clipboard.writeText(before); log("前回の記録を写した", "ok"); };
-document.getElementById("copy3").onclick = document.getElementById("copy2").onclick = document.getElementById("copy").onclick = async () => {
-  await navigator.clipboard.writeText(logEl.innerText);
-  log("写した", "ok"); document.getElementById("copy3").textContent = "写しました";
-};
-if (noBand) {
-  document.getElementById("go").hidden = true;
-  if (el("ask").hidden) tell("you", "このページは、スマホ（Android の Chrome）で開いてください", "PC からはバンドにつなげません");
-  log("バンドには、スマホ（Android の Chrome）でつなぎます。このページをスマホで開いてください");
-}
+ready(); arrive(); showClinic(); choosing(); if ((paired() || {}).until) send(); addEventListener("hashchange", arrive);
 </script>
 </body>
 </html>

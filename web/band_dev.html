@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VITAL — バンドとの対話（開発用）</title>
+<style>
+body{margin:0;background:#101614;color:#e6efe9;font:15px/1.6 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:16px}
+h1{font-size:20px;margin:4px 0 8px}
+p{color:#a9b8af;margin:4px 0 12px}
+button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #3d5247;background:#1d2a24;color:#e6efe9;margin:0 8px 8px 0}
+button:disabled{opacity:.4}
+#log{white-space:pre-wrap;overflow-wrap:anywhere;background:#0a0f0d;border:1px solid #2b3a33;border-radius:8px;padding:10px;font:12px/1.5 ui-monospace,monospace;min-height:200px}
+#bar{position:sticky;bottom:0;background:#101614;border-top:1px solid #2b3a33;padding:8px 0 0}
+a{color:#8fd6a8}.ok{color:#8fd6a8}.bad{color:#ff8a80}#bpm{font-size:3em;margin:0 .4em}
+</style>
+</head>
+<body>
+<main>
+<h1>バンドとの対話（開発用）</h1>
+<p>このプログラムを直す人のためのページです。患者さんは <a href="band.html">band.html</a> を使います。ここからは、どこにも送りません。<br>HUAWEI のバンドに、自作の手順で話しかけます。挨拶 → 認証 → 記録の設定 → たまった記録の読み出し、の順に進みます。読んだ記録は、このスマホの中だけに置き、<a href="live.html">心拍ライブ</a>の画面に出ます。合鍵は、下の記録には出しません。</p>
+<button id="go">バンドにつなぐ</button><button id="last" hidden>前回の記録を写す（患者用のページの分も）</button><b id="bpm">--</b>
+<div id="log"></div>
+<div id="bar"><button id="copy">記録を写す</button><button id="out">測った値をファイルに出す</button><button id="read" hidden>記録を読み直す</button><button id="body" hidden>体の情報を送る</button><button id="agree" hidden>HUAWEI の規約に同意する（バンドに伝える）</button></div>
+</main>
+<script src="huawei.js?v=15"></script>
+<script src="hichain.js?v=15"></script>
+<script src="link.js?v=1"></script>
+<script src="records.js?v=22"></script>
+<script>
+"use strict";
+const H = window.Huawei, el = (i) => document.getElementById(i), before = localStorage.getItem("band.log"), logEl = document.getElementById("log");
+function log(text, cls) {
+  const line = document.createElement("div");
+  line.textContent = new Date().toTimeString().slice(0, 8) + " " + text;
+  if (cls) line.className = cls;
+  // Follow the newest line, unless the reader has scrolled up to look at something.
+  const page = document.documentElement, follow = page.scrollHeight - page.scrollTop - page.clientHeight < 120;
+  logEl.append(line);
+  if (follow) page.scrollTop = page.scrollHeight;
+  try { localStorage.setItem("band.log", (kept += line.textContent + "\n")); } catch (e) { /* full: the screen still has it */ }
+}
+let kept = "";
+const tell = (kind, text) => { if (kind === "you") log("★ " + text, "ok"); }; // the log already says the rest
+async function heart(s) {
+  try {
+    await BandLink.pulse(s.gatt, (n) => { el("bpm").textContent = n; log("♥ " + n); }); log("心拍の購読を始めた", "ok");
+    setTimeout(() => { if (s.gatt.connected && el("bpm").textContent === "--") log("60 秒たっても心拍が来ない。バンドの「設定」で心拍数の共有（HR Data Broadcasts）を入れてください", "bad"); }, 60000);
+  } catch (e) { log("標準の心拍: " + e.message, "bad"); }
+}
+async function go() {
+  el("go").disabled = true; let s = null;
+  try {
+    s = await BandLink.open({ log, tell, ended: () => { el("go").disabled = false; } });
+    if (s.broadcasting) { log("心拍を配る姿なので、心拍だけを受け取る。たまった記録を読むには、バンドを時計の画面に戻してから、つなぎ直してください", "ok"); return await heart(s); }
+    // The wearer's body: typed by the owner, kept in this phone, sent only to the band, never logged.
+    const body = document.getElementById("body");
+    body.hidden = false;
+    body.onclick = async () => {
+      const typed = prompt("身長 cm, 体重 kg, 年齢（例: 170, 60, 50）。このスマホとバンドの中だけに置きます", localStorage.getItem("band.body") || "");
+      const [height, weight, age] = (typed || "").normalize("NFKC").split(/[,、\s]+/).map(Number);
+      if (!(height > 90 && height < 230 && weight > 20 && weight < 250 && age > 0 && age < 120)) return log("身長・体重・年齢の形が違うので、送らなかった", "bad");
+      const B = (...x) => Uint8Array.from(x); localStorage.setItem("band.body", [height, weight, age].join(", "));
+      await s.ask("体の情報", 7, 2, H.tlvEncode([[1, B(height)], [2, B(Math.round(weight))], [3, B(age)], [6, B(Math.round(height * 0.42))], [7, B(Math.round(height * 0.83))]]));
+    };
+    // Telling the band "the terms are accepted" is the owner's act: only this button sends it.
+    const agree = document.getElementById("agree");
+    agree.hidden = false;
+    agree.onclick = async () => {
+      agree.disabled = true;
+      const say = (x) => new TextEncoder().encode(x), B = (...x) => Uint8Array.from(x), now = say(String(Date.now())), one = (what) => [0x82, H.tlvEncode([[3, say(what)], [4, B(1)], [5, say("20230508-20230508-0-0")], [6, now]])];
+      log("持ち主が「同意する」を押した");
+      await s.ask("規約への同意を伝える", 1, 0x30, H.tlvEncode([[0x81, H.tlvEncode(["software_update_service_statement", "device_information_management", "user_license_agreement"].map(one))]]));
+      agree.disabled = false;
+    };
+
+    // What it has stored so far. The log gets only counts, never the values.
+    const read = el("read"); read.hidden = false;
+    read.onclick = async () => {
+      read.disabled = true;
+      try {
+        log("たまった記録を読んでいます。バンドを近くに置いてください…");
+        const n = await window.BandRecords.readAll(s.io, localStorage, { bedTime: s.more(199), hrv: s.more(235), emotion: s.more(206), apnea: s.more(107) }, log);
+        log(Object.values(n).some((x) => x > 0) ? "読み終わった。「心拍ライブ」の「昨夜」「1 日」「1 週間」「記録紙」を開いてください" : "記録はまだ無い。バンドを着けたまま過ごしてから、もう一度読んでください", "ok");
+      } catch (e) { log("記録: " + e.message, "bad"); } finally { read.disabled = false; }
+    };
+    await read.onclick();
+    await heart(s);
+  } catch (e) { /* link.js has written it in the log */ } finally { if (!s || s.lost) el("go").disabled = false; }
+}
+el("go").onclick = go;
+el("last").hidden = !before;
+el("last").onclick = async () => { await navigator.clipboard.writeText(before); log("前回の記録を写した", "ok"); };
+el("copy").onclick = async () => { await navigator.clipboard.writeText(logEl.innerText); log("写した", "ok"); };
+// The way out: whoever wants more than this makes it from this file (JSON; the keys are times in ms).
+el("out").onclick = () => {
+  const all = localStorage.getItem(window.BandRecords.KEY); if (!all) return log("測った値がまだありません。先にバンドにつないでください");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([all], { type: "application/json" })); a.download = "vital_records.json";
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); log("測った値をファイルに出した（健康の記録です。渡す相手に気をつけてください）", "ok");
+};
+if (!navigator.bluetooth || !/Android/.test(navigator.userAgent)) { el("go").hidden = true; log("バンドには、スマホ（Android の Chrome）でつなぎます。このページをスマホで開いてください"); }
+</script>
+</body>
+</html>

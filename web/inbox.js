@@ -3,7 +3,7 @@
 // A letter is taken only if the patient's phone signed it, and only the hours the patient's will covers.
 (function (root) {
   "use strict";
-  const KINDS = ["minutes", "sleep", "stress", "hrv"], DAY = 86400000, month = (t) => new Date(Number(t)).toISOString().slice(0, 7);
+  const KINDS = ["minutes", "sleep", "stress", "hrv", "apnea", "beats"], DAY = 86400000, month = (t) => new Date(Number(t)).toISOString().slice(0, 7);
   const done = (q) => new Promise((ok, ng) => { q.onsuccess = () => ok(q.result); q.onerror = () => ng(q.error); });
   let opened = null;
   const db = () => (opened ??= new Promise((ok, ng) => { const q = root.indexedDB.open("vital", 1); q.onupgradeneeded = () => { q.result.createObjectStore("months"); q.result.createObjectStore("meta"); }; q.onsuccess = () => ok(q.result); q.onerror = () => ng(q.error); }));

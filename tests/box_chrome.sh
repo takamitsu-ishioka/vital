@@ -1,6 +1,6 @@
 #!/bin/bash
 # The whole way in real Chrome with the real server program: add a person, QR, agree, send, see, end.
-# Uses Windows Chrome from WSL, without a window, with a profile that is thrown away.
+# Uses Windows Chrome from WSL (it says it is an Android phone, as the patient page asks), without a window, with a profile that is thrown away.
 set -uo pipefail
 SCRIPT_NAME="$(basename "$0")"
 if [ "$#" -ne 1 ]; then
@@ -12,7 +12,7 @@ mkdir "$TMP/web"; cp "$HERE"/../web/*.html "$HERE"/../web/*.js "$HERE/box_chrome
 python3 "$HERE/box_site.py" "$TMP/web" "$TMP/boxes" "$1" >/dev/null 2>&1 & SERVER=$!
 trap 'kill $SERVER; rm -rf "$TMP" "$WIN"' EXIT
 sleep 1
-timeout 80 "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe" --headless --disable-gpu --enable-logging=stderr --user-data-dir="$(wslpath -w "$WIN")\\p" --virtual-time-budget=90000 --dump-dom "http://localhost:$1/box_chrome.html" >"$TMP/dom" 2>"$TMP/err"
+timeout 80 "/mnt/c/Program Files/Google/Chrome/Application/chrome.exe" --headless --disable-gpu --user-agent="Mozilla/5.0 (Linux; Android 14) Chrome/140.0 Mobile" --enable-logging=stderr --user-data-dir="$(wslpath -w "$WIN")\\p" --virtual-time-budget=90000 --dump-dom "http://localhost:$1/box_chrome.html" >"$TMP/dom" 2>"$TMP/err"
 sed -n '/<pre/,/<\/pre>/p' "$TMP/dom" | sed 's/<[^>]*>//g'
 grep -a CONSOLE "$TMP/err"
 if grep -q '<title>PASSED' "$TMP/dom"; then echo "$SCRIPT_NAME: passed. Next: nothing." >&2; else echo "$SCRIPT_NAME: FAILED. Next: read the FAIL lines above." >&2; exit 1; fi

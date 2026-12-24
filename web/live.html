@@ -23,7 +23,7 @@
 -->
 <style>
   :root {
-    --bg: #04080a; --panel: #0a1216; --line: #14252b; --dim: #5d7a80; --text: #d8f3ec;
+    --bg: #04080a; --panel: #0a1216; --line: #14252b; --dim: #8aa9b0; --text: #d8f3ec;
     --ok: #39f08a; --warn: #ffb020; --bad: #ff4057; --blue: #5aa9ff;
   }
   * { box-sizing: border-box; }
@@ -36,18 +36,18 @@
   .logo { font-weight: 800; letter-spacing: .18em; font-size: 15px; }
   .logo b { color: var(--ok); }
   .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
-    font-size: 12px; background: var(--panel); border: 1px solid var(--line); color: var(--dim); }
+    font-size: 15px; background: var(--panel); border: 1px solid var(--line); color: var(--dim); }
   .chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--dim); }
   .chip.live { color: var(--ok); } .chip.live i { background: var(--ok); box-shadow: 0 0 8px var(--ok); animation: blink 1.6s infinite; }
   #who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 8px 14px; } #who[hidden] { display: none; }
   #who b { font-size: 20px; } #who a { color: var(--ok); } #who .why { color: var(--warn); } #who span { color: var(--dim); }
   #who .dummy { padding: 1px 10px; border-radius: 5px; background: var(--warn); color: #1a1200; font-weight: 700; }
-  .chip.stopped { color: #fff; background: #3a2a10; border-color: var(--warn); font-weight: 700; font-size: 13px; padding: 5px 12px; }
+  .chip.stopped { color: #fff; background: #3a2a10; border-color: var(--warn); font-weight: 700; font-size: 15px; padding: 5px 12px; }
   .chip.stopped i { background: var(--warn); border-radius: 2px; }
-  #clock { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--dim); font-size: 13px; }
+  #clock { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--dim); font-size: 15px; }
 
   nav { display: grid; grid-template-columns: repeat(5, 1fr); margin: 0 14px; border-bottom: 1px solid var(--line); }
-  nav button { background: none; border: 0; color: var(--dim); font: inherit; font-size: 14px; font-weight: 700;
+  nav button { background: none; border: 0; color: var(--dim); font: inherit; font-size: 16px; font-weight: 700;
     padding: 8px 0 10px; cursor: pointer; position: relative; }
   nav button.on { color: var(--text); }
   nav button.on::after { content: ""; position: absolute; left: 25%; right: 25%; bottom: -1px; height: 3px;
@@ -61,18 +61,18 @@
   .hero { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px;
     background: linear-gradient(180deg, #0b161a, var(--panel)); border: 1px solid var(--line);
     border-radius: 16px; padding: 14px 16px 12px; position: relative; overflow: hidden; transition: border-color .3s; }
-  .label { font-size: 12px; letter-spacing: .12em; color: var(--ok); font-weight: 700; }
+  .label { font-size: 15px; letter-spacing: .12em; color: var(--ok); font-weight: 700; }
   .label span { color: var(--dim); font-weight: 400; letter-spacing: 0; margin-left: 6px; }
   .reading { display: flex; align-items: baseline; gap: 10px; }
-  .big { font-size: clamp(84px, 26vw, 150px); line-height: .9; font-weight: 800; color: var(--ok);
+  .big { font-size: clamp(84px, 26vw, 150px); line-height: 1.12; font-weight: 800; color: var(--ok);
     font-variant-numeric: tabular-nums; text-shadow: 0 0 24px rgba(57, 240, 138, .35); transition: color .3s, text-shadow .3s; }
   .big.mid { font-size: clamp(56px, 16vw, 96px); }
   .unit { color: var(--dim); font-size: 16px; }
-  .sub { color: var(--dim); font-size: 13px; margin-top: 4px; }
+  .sub { color: var(--dim); font-size: 15px; margin-top: 4px; }
   #heart { width: 54px; height: 54px; fill: var(--ok); filter: drop-shadow(0 0 10px rgba(57, 240, 138, .6)); transform-origin: center; }
   #heart.beat { animation: thump .32s ease-out; }
   .stats { display: grid; grid-template-columns: repeat(3, auto); gap: 2px 18px; text-align: right; }
-  .stats dt { font-size: 11px; color: var(--dim); } .stats dd { margin: 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stats dt { font-size: 15px; color: var(--dim); } .stats dd { margin: 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .hero.alarm { border-color: var(--bad); animation: alarm 1s infinite; }
   .hero.alarm .big { color: var(--bad); text-shadow: 0 0 28px rgba(255, 64, 87, .55); }
   .hero.alarm .label { color: var(--bad); }
@@ -82,7 +82,7 @@
   body.stopped #idle { display: flex; }
   #idle .word { font-size: clamp(34px, 9vw, 56px); font-weight: 800; letter-spacing: .2em; color: var(--warn);
     text-shadow: 0 0 18px rgba(255, 176, 32, .45); animation: blink 2s infinite; }
-  #idle .hint { color: var(--text); font-size: 14px; }
+  #idle .hint { color: var(--text); font-size: 16px; }
   body.stopped #p-now .panel canvas { opacity: .35; }
 
   #alert { display: none; align-items: center; gap: 10px; background: rgba(255, 64, 87, .14); border: 1px solid var(--bad);
@@ -91,36 +91,36 @@
   #alert b { color: var(--bad); font-size: 20px; }
 
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px 10px 6px; }
-  .panel h2 { margin: 0 4px 6px; font-size: 11px; letter-spacing: .1em; color: var(--dim); font-weight: 600;
+  .panel h2 { margin: 0 4px 6px; font-size: 15px; letter-spacing: .1em; color: var(--dim); font-weight: 600;
     display: flex; justify-content: space-between; gap: 8px; }
   .panel h2 .title { color: var(--text); }
   canvas { width: 100%; display: block; }
   canvas.main { height: clamp(190px, 34vh, 320px); }
   #sweep { height: 80px; }
-  .schematic { font-size: 10px; color: var(--dim); letter-spacing: 0; font-weight: 400; }
-  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--dim); margin: 4px 4px 2px; }
+  .schematic { font-size: 15px; color: var(--dim); letter-spacing: 0; font-weight: 400; }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 15px; color: var(--dim); margin: 4px 4px 2px; }
   .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
 
-  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
   .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 9px 11px; text-align: left;
     color: var(--text); font: inherit; position: relative; }
-  .tile .k { font-size: 11px; color: var(--dim); } .tile .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
-  .tile .v small { font-size: 12px; color: var(--dim); font-weight: 400; margin-left: 2px; }
-  .tile .w { font-size: 10px; color: var(--dim); margin-top: 1px; }
+  .tile .k { font-size: 15px; color: var(--dim); } .tile .v { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+  .tile .v small { font-size: 15px; color: var(--dim); font-weight: 400; margin-left: 2px; }
+  .tile .w { font-size: 15px; color: var(--dim); margin-top: 1px; }
   button.tile { cursor: pointer; transition: transform .08s, border-color .2s; }
-  button.tile::after { content: "↗"; position: absolute; top: 7px; right: 9px; font-size: 11px; color: var(--dim); }
+  button.tile::after { content: "↗"; position: absolute; top: 7px; right: 9px; font-size: 15px; color: var(--dim); }
   button.tile:active { transform: scale(.97); }
   button.tile.on { border-color: var(--ok); box-shadow: inset 0 0 0 1px var(--ok), 0 0 14px rgba(57, 240, 138, .18); }
   button.tile.on::after { content: "●"; color: var(--ok); }
   /* Made-up numbers must never pass for measured ones: grey, and each piece carries the word itself. */
   .tile.bad .v { color: var(--bad); }
 
-  .lanes { display: grid; grid-template-columns: 46px repeat(6, 1fr); gap: 0; font-size: 11px; color: var(--dim); text-align: center; }
-  .lanes > div { padding: 2px 0; } .lanes small { display: block; font-size: 9px; }
+  .lanes { display: grid; grid-template-columns: 46px repeat(6, 1fr); gap: 0; font-size: 15px; color: var(--dim); text-align: center; }
+  .lanes > div { padding: 2px 0; } .lanes small { display: block; font-size: 15px; }
   #readout { background: var(--panel); border: 1px solid var(--ok); border-radius: 12px; padding: 6px 0;
     box-shadow: 0 0 14px rgba(57, 240, 138, .12); color: var(--text); }
   #readout > div { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  #readout > div:first-child { font-size: 11px; color: var(--ok); line-height: 1.25; }
+  #readout > div:first-child { font-size: 15px; color: var(--ok); line-height: 1.25; }
   #readout .bad { color: var(--bad); }
   .paper-wrap { position: relative; }
   #paper { height: clamp(320px, 58vh, 720px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
@@ -128,7 +128,7 @@
   #paper canvas { width: 100%; }
   .cursor { position: absolute; left: 1px; right: 1px; top: 50%; height: 0; border-top: 2px solid var(--ok); pointer-events: none;
     box-shadow: 0 0 10px var(--ok); }
-  .cursor::before { content: "▶"; position: absolute; left: 2px; top: -9px; font-size: 11px; color: var(--ok); }
+  .cursor::before { content: "▶"; position: absolute; left: 2px; top: -9px; font-size: 15px; color: var(--ok); }
   .controls { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
   .controls button { font: inherit; font-size: 15px; font-weight: 700; border-radius: 12px; padding: 14px 12px; cursor: pointer;
     border: 1px solid var(--line); background: var(--panel); color: var(--text); transition: transform .08s; }
@@ -142,10 +142,10 @@
   #wire div { white-space: pre; overflow: hidden; text-overflow: ellipsis; flex: none; }
   #wire div:last-child::after { content: "▌"; animation: blink 1s steps(2) infinite; }
   #wire[hidden] { display: none; }
-  #status { font-size: 12px; color: var(--dim); min-height: 1.3em; text-align: center; }
-  .source { font-size: 11px; color: var(--dim); text-align: center; }
+  #status { font-size: 15px; color: var(--dim); min-height: 1.3em; text-align: center; }
+  .source { font-size: 15px; color: var(--dim); text-align: center; }
   .source b { color: var(--warn); font-weight: 600; }
-  footer { font-size: 11px; color: #3e555a; text-align: center; padding: 0 14px; }
+  footer { font-size: 15px; color: var(--dim); text-align: center; padding: 0 14px; }
 
   @keyframes thump { 0% { transform: scale(1); } 30% { transform: scale(1.28); } 100% { transform: scale(1); } }
   @keyframes blink { 50% { opacity: .35; } }
@@ -234,10 +234,10 @@
 <footer><span id="where">ライブの心拍はこのスマホの中だけで扱います · </span>医療機器ではありません</footer>
 
 <script src="huawei.js?v=15"></script>
-<script src="records.js?v=17"></script>
-<script src="clinic.js?v=13"></script>
+<script src="records.js?v=22"></script>
+<script src="clinic.js?v=15"></script>
 <script src="box.js?v=4"></script>
-<script src="inbox.js?v=3"></script>
+<script src="inbox.js?v=5"></script>
 <script>
 "use strict";
 const q = new URLSearchParams(location.search);
@@ -306,15 +306,15 @@ const fmtTick = v => v >= 1000 ? `${v / 1000}k` : Number.isInteger(v) ? v : v.to
 
 // Axes shared by line and bar charts: returns x(), y() and the plot height.
 function axes(g, w, h, spec, lo, hi) {
-  const left = 34, bottom = 16, ph = h - bottom;
+  const left = 48, bottom = 22, ph = h - bottom;
   const x = t => left + (w - left - 8) * (t - spec.start) / (spec.end - spec.start);
   const y = v => 6 + (ph - 12) * (hi - v) / (hi - lo);
-  g.font = "10px system-ui"; g.fillStyle = C.dim; g.strokeStyle = C.line; g.lineWidth = 1;
+  g.font = "14px system-ui"; g.fillStyle = C.dim; g.strokeStyle = C.line; g.lineWidth = 1;
   const step = niceStep((hi - lo) / 4);
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
-    g.beginPath(); g.moveTo(left, y(v)); g.lineTo(w, y(v)); g.stroke(); g.fillText(fmtTick(v), 2, y(v) + 3);
+    g.beginPath(); g.moveTo(left, y(v)); g.lineTo(w, y(v)); g.stroke(); g.fillText(fmtTick(v), 2, y(v) + 5);
   }
-  for (const [t, label] of spec.xticks()) g.fillText(label, Math.max(left, Math.min(x(t) - 12, w - 30)), h - 3);
+  for (const [t, label] of spec.xticks()) g.fillText(label, Math.max(left, Math.min(x(t) - 18, w - 42)), h - 4);
   if (spec.band) {
     const [a, b] = spec.band;
     g.fillStyle = "rgba(57, 240, 138, .07)"; g.fillRect(left, y(b), w - left, y(a) - y(b));
@@ -346,7 +346,7 @@ function glowLine(g, pts, x, y, ph, isBad, gap) {
     g.shadowBlur = 0;
   }
 }
-function empty(g, w, h) { g.fillStyle = C.dim; g.font = "13px system-ui"; g.textAlign = "center"; g.fillText("まだ記録がありません", w / 2, h / 2); g.textAlign = "left"; }
+function empty(g, w, h) { g.fillStyle = C.dim; g.font = "15px system-ui"; g.textAlign = "center"; g.fillText("まだ記録がありません", w / 2, h / 2); g.textAlign = "left"; }
 
 const RENDER = {
   live(g, w, h) {
@@ -369,6 +369,13 @@ const RENDER = {
     const a = axes(g, w, h, m, lo, hi);
     glowLine(g, m.data, a.x, a.y, a.ph, v => !!m.band && (v < m.band[0] || v > m.band[1]), m.gap || Infinity);
   },
+  // One dot for each beat: how high = how long since the beat before.
+  dots(g, w, h, m) {
+    const vs = m.data.map(p => p[1]); if (!vs.length) return empty(g, w, h);
+    const lo = Math.min(...vs), hi = Math.max(...vs), pad = Math.max((hi - lo) * .15, 120), a = axes(g, w, h, m, lo - pad, hi + pad);
+    g.strokeStyle = "rgba(216, 243, 236, .22)"; g.lineWidth = 1; g.beginPath(); m.data.forEach((p, i) => g[i ? "lineTo" : "moveTo"](a.x(p[0]), a.y(p[1]))); g.stroke();
+    for (const [t, v, odd] of m.data) { g.fillStyle = odd ? C.bad : C.ok; g.beginPath(); g.arc(a.x(t), a.y(v), odd ? 5 : 3, 0, 7); g.fill(); }
+  },
   bars(g, w, h, m) {
     const vs = m.data.map(p => p[1]).filter(v => v != null);
     if (!vs.length) return empty(g, w, h);
@@ -382,16 +389,16 @@ const RENDER = {
       g.fillStyle = grad; g.shadowColor = C.ok; g.shadowBlur = 6;
       g.fillRect(cx - bw / 2, a.y(v), bw, a.ph - a.y(v)); g.shadowBlur = 0;
       if (m.labels) {
-        g.fillStyle = C.text; g.font = "11px system-ui"; g.textAlign = "center";
+        g.fillStyle = C.text; g.font = "14px system-ui"; g.textAlign = "center";
         g.fillText(m.labels(v), cx, a.y(v) - 4); g.textAlign = "left";
       }
     }
   },
   stages(g, w, h, m) {
     if (!m.data.length) return empty(g, w, h);
-    const left = 34, bottom = 16, rowH = (h - bottom - 8) / 4;
+    const left = 48, bottom = 22, rowH = (h - bottom - 8) / 4;
     const x = t => left + (w - left - 8) * (t - m.start) / (m.end - m.start);
-    g.font = "11px system-ui";
+    g.font = "14px system-ui";
     for (const s of Object.values(STAGE)) {
       if (s.all || m.data.every(d => d[2] === "nap")) continue;
       g.fillStyle = C.dim; g.fillText(s.name, 2, 4 + rowH * (s.level + .5) + 4);
@@ -406,7 +413,7 @@ const RENDER = {
       prev = s;
     }
     g.fillStyle = C.dim;
-    for (const [t, label] of m.xticks()) g.fillText(label, Math.max(left, Math.min(x(t) - 12, w - 30)), h - 3);
+    for (const [t, label] of m.xticks()) g.fillText(label, Math.max(left, Math.min(x(t) - 18, w - 42)), h - 4);
   },
 };
 
@@ -444,7 +451,8 @@ function metrics() {
       { key: "hr", label: "夜間の心拍", value: () => pair(n.hr), unit: "bpm",
         chart: { kind: "line", data: n.hr_series, ...nightX, gap: 900000, pad: 3 }, note: "5 分平均" },
       { key: "breath", label: "呼吸数", value: () => pair(n.breath), unit: "回/分" },
-      { key: "hrv", label: "HRV", value: () => n.hrv, unit: "ms" },
+      { key: "hrv", label: "HRV", value: () => n.hrv ?? mean(n.hrv_series), unit: "ms", ...(n.hrv_series.length ? { chart: { kind: "line", data: n.hrv_series, ...nightX, gap: 7200000, pad: 5 }, note: "脈のゆらぎ（バンドの計算）" } : {}) },
+      ...(n.apnea ? [{ key: "apnea", label: "呼吸の乱れ", value: () => n.apnea, unit: "／4 段階", when: "バンドの判定。意味はメーカーに確かめてください" }] : []),
       { key: "wake", label: "目覚め", value: () => n.wake_count, unit: "回" },
       { key: "turn", label: "寝返り", value: () => n.turn_over, unit: "回" },
       { key: "snore", label: "いびき", value: () => n.snore, unit: "回" },
@@ -456,10 +464,15 @@ function metrics() {
         chart: { kind: "bars", data: d.steps, ...dayX, step: 3600000 }, note: "1 時間ごと" },
       { key: "stress", label: "ストレス 平均", value: () => mean(d.stress), unit: "",
         chart: { kind: "line", data: d.stress, ...dayX, gap: 7200000, pad: 5 }, note: "1〜99" },
+      ...(d.hrv.length ? [{ key: "hrv", label: "HRV 平均", value: () => mean(d.hrv), unit: "ms",
+        chart: { kind: "line", data: d.hrv, ...dayX, gap: 7200000, pad: 5 }, note: "脈のゆらぎ（バンドの計算）" }] : []),
       { key: "temp", label: "皮膚温", value: () => span(d.temp, v => v.toFixed(1)), unit: "℃",
         chart: { kind: "line", data: d.temp, ...dayX, gap: 7200000, pad: .3 }, note: "体温ではありません" },
       { key: "spo2", label: "SpO2", value: () => span(d.spo2, v => v), unit: "%",
         chart: { kind: "line", data: d.spo2, band: [94, 100], ...dayX, gap: 7200000 }, note: "測った時だけ" },
+      ...(d.beats ? [{ key: "beats", label: "脈の間隔", value: () => d.beats.sure ? d.beats.off : "--", unit: "回ずれ／分", when: d.beats.sure ? ago(d.beats.t) : "きれいに測れた拍が少ない",
+        chart: { kind: "dots", data: d.beats.points, start: 0, end: Math.max(60000, ...d.beats.points.map(p => p[0])), xticks: () => [0, 15, 30, 45, 60].map(x => [x * 1000, x + "秒"]) }, note: `1 拍ごとの間隔（ミリ秒）· 1 分のうち ${Math.round(d.beats.ms / 1000)} 秒分が読めた · ${md(d.beats.t)} ${hm(d.beats.t)}`,
+        legend: [[C.ok, "1 拍"], [C.bad, "前後の拍と 2 割より大きく違う"], ["transparent", "手首の光で測ったもの。心電図ではありません"]] }] : []),
       { key: "kcal", label: "活動カロリー", value: () => num(d.calories), unit: "kcal" },
     ] : [],
     week: weekX ? [
@@ -471,6 +484,8 @@ function metrics() {
         chart: { kind: "bars", data: W("sleep_minutes").map(p => [p[0], p[1] == null ? null : Math.round(p[1] / 6) / 10]), ...weekX, labels: v => v.toFixed(1) }, note: "時間" },
       { key: "steps", label: "歩数", value: () => num(avg(wk.map(x => x.steps))), unit: "歩 平均",
         chart: { kind: "bars", data: W("steps"), ...weekX }, note: "日ごと（今日は途中まで）" },
+      ...(wk.some(x => x.off != null) ? [{ key: "off", label: "脈のずれ", value: () => Math.max(...wk.map(x => x.off ?? 0)), unit: "回／分 最多",
+        chart: { kind: "bars", data: W("off"), ...weekX, labels: v => v }, note: "測った日だけ" }] : []),
     ] : [],
   };
 }
@@ -551,7 +566,7 @@ function drawPaper() {
   const [g, w] = fit(c), left = 46, colW = (w - left) / LANES.length;
   const steps = LANES.find(l => l.key === "steps"); steps.hi = Math.max(1, ...T.steps.map(p => p[1]));
   // hour grid, day lines
-  g.font = "10px system-ui";
+  g.font = "14px system-ui";
   const d = new Date(T.end); d.setMinutes(0, 0, 0);
   for (let t = d.getTime(); t >= T.start; t -= 3600000) {
     const hr = new Date(t).getHours(), yy = y(t);

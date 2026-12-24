@@ -52,17 +52,17 @@
     return t;
   }
   // The files that band.html and band_dev.html write, carried by hand. FILES: where they were kept before inbox.js (moved from there once).
-  const FILES = "vital.bands", KINDS = ["minutes", "sleep", "stress", "hrv", "apnea", "beats"], STAGES = ["awake", "rem", "light", "deep", "nap"];
+  const FILES = "vital.bands", KINDS = ["minutes", "sleep", "stress", "hrv", "apnea", "emotion", "more", "beats"], STAGES = ["awake", "rem", "light", "deep", "nap"];
   const files = (store) => { try { const f = JSON.parse(store.getItem(FILES)); if (f && typeof f === "object") return f; } catch (e) { /* broken: none */ } return {}; };
   function readFile(text, empty = false) { // only numbers get in, whatever the file says
     const bad = () => { throw new Error("測った値のファイル（vital_records.json）ではありません"); }, ok = Number.isFinite, obj = (x) => x && typeof x === "object" && !Array.isArray(x);
     let x; try { x = JSON.parse(text); } catch (e) { bad(); } if (!obj(x) || !obj(x.minutes) || !obj(x.sleep)) bad();
-    const r = {}, nums = (o) => (obj(o) ? Object.fromEntries(Object.entries(o).filter(([, v]) => ok(v))) : bad());
+    const r = {}, nums = (o) => (obj(o) ? Object.fromEntries(Object.entries(o).filter(([k, v]) => ok(v) && /^[a-z][A-Za-z0-9]{0,15}$/.test(k))) : bad());
     for (const k of KINDS) {
       r[k] = {};
       for (const [t, v] of Object.entries(x[k] || {})) {
         if (!/^\d{12,14}$/.test(t)) bad();
-        if (k === "minutes") r[k][t] = nums(v);
+        if (k === "minutes" || k === "more") r[k][t] = nums(v);
         else if (k === "sleep") { const n = nums(v); if (!ok(n.start) || !ok(n.end) || !Array.isArray(v.stages) || !v.stages.every((s) => Array.isArray(s) && ok(s[0]) && ok(s[1]) && STAGES.includes(s[2]))) bad(); r[k][t] = { ...n, stages: v.stages.map((s) => s.slice(0, 3)) }; }
         else if (k === "beats") { if (!Array.isArray(v) || v.length > 400 || !v.every((x) => Array.isArray(x) && ok(x[0]) && ok(x[1]))) bad(); r[k][t] = v.map((x) => x.slice(0, 2)); }
         else if (ok(v) && (k !== "apnea" || [1, 2, 3, 4].includes(v))) r[k][t] = v; else bad();

@@ -142,6 +142,7 @@
   #wire div { white-space: pre; overflow: hidden; text-overflow: ellipsis; flex: none; }
   #wire div:last-child::after { content: "▌"; animation: blink 1s steps(2) infinite; }
   #wire[hidden] { display: none; }
+  #every { margin: 14px; color: var(--dim); } #every summary { cursor: pointer; font-size: 16px; padding: 8px 0; } #every .wide { overflow-x: auto; } #every table { border-collapse: collapse; color: var(--text); font-variant-numeric: tabular-nums; } #every th, #every td { padding: 6px 14px 6px 0; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; } #every th { color: var(--dim); font-weight: 400; } #every th:nth-child(-n+2), #every td:nth-child(-n+2) { text-align: left; } #every .odd { color: var(--dim); }
   #status { font-size: 15px; color: var(--dim); min-height: 1.3em; text-align: center; }
   .source { font-size: 15px; color: var(--dim); text-align: center; }
   .source b { color: var(--warn); font-weight: 600; }
@@ -230,14 +231,15 @@
   </section>
 </main>
 
+<details id="every" hidden><summary>バンドから届いたすべての値</summary><p>バンドから読めた値を並べます。意味の分からない値は、番号のまま出します。睡眠の値には、バンドがうまく測れなかったときの無意味な数が混じることがあります。</p><div class="wide"><table></table></div></details>
 <div class="source" id="source"></div>
 <footer><span id="where">ライブの心拍はこのスマホの中だけで扱います · </span>医療機器ではありません</footer>
 
 <script src="huawei.js?v=15"></script>
-<script src="records.js?v=22"></script>
-<script src="clinic.js?v=15"></script>
+<script src="records.js?v=23"></script>
+<script src="clinic.js?v=16"></script>
 <script src="box.js?v=4"></script>
-<script src="inbox.js?v=5"></script>
+<script src="inbox.js?v=6"></script>
 <script>
 "use strict";
 const q = new URLSearchParams(location.search);
@@ -534,6 +536,12 @@ function fillHeroes() {
   $("w-sub").textContent = wk.length ? `安静時心拍の平均 · 睡眠 平均 ${dur(avg(wk.map(x => x.sleep_minutes)))} · 歩数 平均 ${num(avg(wk.map(x => x.steps)))}` : "記録がありません";
   $("source").innerHTML = B ? `記録: ${B.device} · ${new Date(B.data_until).toLocaleString("ja-JP")} まで` : "";
 }
+// Nothing the band gave is kept back: known by name, unknown by number.
+function drawEvery(r) {
+  const rows = r ? BandRecords.every(r) : []; $("every").hidden = !rows.length;
+  const show = (x, v) => x.clock && v > 1e9 ? md(v * 1000) + " " + hm(v * 1000) : (Math.round(v * 100) / 100).toLocaleString("ja-JP");
+  $("every").querySelector("table").innerHTML = `<tr><th>いつ測る</th><th>値</th><th>最新</th><th>最小</th><th>最大</th><th>件数</th><th>最後の時刻</th></tr>` + rows.map(x => `<tr${x.known ? "" : ' class="odd"'}><td>${x.when}</td><td>${x.label}</td><td>${show(x, x.last)}</td><td>${x.clock ? "" : show(x, x.min)}</td><td>${x.clock ? "" : show(x, x.max)}</td><td>${x.n.toLocaleString("ja-JP")}</td><td>${md(x.at)} ${hm(x.at)}</td></tr>`).join("");
+}
 function renderAll() {
   M = metrics();
   for (const p of PAGES) M[p] = M[p].filter(m => !(B && B.none || []).includes(m.key)); // what this band cannot measure
@@ -766,7 +774,7 @@ async function person(id) {
   const now = Date.now(), band = f ? Clinic.real(f, now, BandRecords.bundle, id) : Clinic.dummies(now).find(x => x.id === id), p = band && row && Clinic.join([band], t)[0];
   if (!p) { location.replace("clinic.html"); return; }
   const why = Clinic.judge(p, now).reasons.map(x => x.text).join("、");
-  B = BandRecords.bundle(f || Clinic.records(p, now), now) || {};
+  const held = f || Clinic.records(p, now); B = BandRecords.bundle(held, now) || {}; drawEvery(held);
   B.device = f ? "患者さんのバンド" : "見本のバンド"; B.none = f ? ["temp"] : ["temp", "stress", "breath", "hrv", "turn", "snore"];
   if (B.night && now - B.night.end > 36 * 3600000) B.night = null; // an old night is not "last night"
   B.data_until = B.data_until || p.last;
@@ -794,7 +802,7 @@ async function person(id) {
   }
 }
 function real() {
-  const show = () => { B = BandRecords.bundle(BandRecords.load(localStorage)); renderAll(); return !!B; };
+  const show = () => { const held = BandRecords.load(localStorage); B = BandRecords.bundle(held); renderAll(); drawEvery(held); return !!B; };
   const any = show();
   addEventListener("storage", e => { if (e.key === BandRecords.KEY) show(); });
   if (canConnect) return;

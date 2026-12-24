@@ -73,6 +73,13 @@ if (require.main === module) (async () => {
     const n = R.parseSleep(H.concat(new Uint8Array(32), sleep(M0, [[30, 5]], []), sleep(M0 + 1920, [[63, 5]], [])), true), sl = Object.fromEntries(n.map((x) => [x.start, x])), day = { minutes: { [M0 * 1000]: { hr: 70 } }, sleep: sl, stress: {}, hrv: {} }, v = R.bundle({ ...R.load(ls), ...day }, NOW).night;
     assert.deepEqual(v.minutes, { nap: 93 }); assert.equal(v.sleep_minutes, 93); assert.equal(v.score, null); assert.equal(v.parts, 2);
 require("../web/clinic.js"); assert.deepEqual(Object.values(globalThis.Clinic.readFile(JSON.stringify(day)).sleep).map((x) => x.stages[0][2]), ["nap", "nap"]); }
+  { // Nothing is dropped in silence: what we cannot name goes on under its number.
+    const m = R.parseMinute(H.unhex("f30500070010090a3c610b0c")); assert.deepEqual(m, { u1: 7, steps: 16, u16: 0x090a, u32: 0x3c, hr: 0x61, spo2: 0x0b, v4: 0x0c });
+    const n = R.parseSleep(H.concat(new Uint8Array(32), sleep(M0, [[30, 1]], [[700013759, 1, H.u32(3)], [700013999, 1, H.u32(9)]])), true)[0]; assert.equal(n.rdi, 3); assert.equal(n.c700013999, 9);
+    const row = (id, v) => [0x84, T([[5, u64(NOW)], [0x87, T(v.map(([c, x]) => [0x88, T([[9, H.u32(c)], [0x0a, f64(x)]])]))]])], d = R.parseDict(T([[1, B(1)], [2, H.u32(500031)], [0x83, T([row(0, [[500031195, 2], [500031842, 0.5]])])]]), 500031195);
+    assert.deepEqual(d.rows, [[NOW, 2]]); assert.deepEqual(d.more, [[NOW, "c500031842", 0.5]]);
+    const all = R.every({ minutes: { [NOW - 60000]: { hr: 60, u1: 7 }, [NOW]: { hr: 70 } }, sleep: { 1: { ...n } }, emotion: { [NOW]: 2 }, more: { [NOW]: { c500031842: 0.5, c9: 1 } }, beats: { [NOW]: [[800, 1], [0, 0]] } }), at = (id) => all.find((x) => x.id === id);
+    assert.deepEqual([at("minutes.hr").n, at("minutes.hr").min, at("minutes.hr").max, at("minutes.hr").last], [2, 60, 70, 70]); assert.equal(at("minutes.u1").known, false); assert.equal(at("sleep.rdi").known, true); assert.ok(at("sleep.c700013999") && at("more.c9") && at("emotion.emotion")); assert.equal(at("beats.beats").last, 2); }
   { // Beat by beat.
     R.BEATS.ms = 60; assert.deepEqual(await R.readBeats(io, new Promise(() => {})), [[800, 1], [810, 1], [1200, 2], [0, 0]]); assert.equal(hooks["19,5"], null);
     const even = Array.from({ length: 60 }, (_, i) => [800 + (i % 3) * 20, 1]), at = (l, i, v) => l.map((x, k) => (k === i ? v : x));

@@ -16,10 +16,10 @@
     let i = 0; const m = {}, first = b[i++], second = first & 0x80 ? b[i++] : 0;
     const take = (n) => { if (i + n > b.length) throw new Error("1 分の記録が短すぎる"); const v = H.readUint(b.slice(i, i + n)); i += n; return v; };
     for (const bit of [1, 2, 4, 8, 0x10, 0x20, 0x40]) if (first & bit) {
-      const v = take(bit === 0x20 || bit === 0x40 ? 1 : 2), name = { 2: "steps", 4: "cal", 8: "dist", 0x40: "hr" }[bit];
-      if (name) m[name] = v;
+      const v = take(bit === 0x20 || bit === 0x40 ? 1 : 2), name = { 2: "steps", 4: "cal", 8: "dist", 0x40: "hr" }[bit] || "u" + bit; // u1, u16, u32: nobody knows what they mean, so they go on as they are
+      m[name] = v;
     }
-    for (let bit = 1; bit < 0x100; bit <<= 1) if (second & bit) { const v = take(1), name = { 1: "spo2", 2: "rest" }[bit]; if (name) m[name] = v; }
+    for (let bit = 1; bit < 0x100; bit <<= 1) if (second & bit) { const v = take(1), name = { 1: "spo2", 2: "rest" }[bit] || "v" + bit; m[name] = v; }
     for (const k of ["hr", "spo2", "rest"]) if (m[k] === 0 || m[k] === 255) delete m[k]; // "not measured"
     return m;
   }
@@ -52,7 +52,9 @@
 
   const SLEEP = { 700013686: "asleep", 700013298: "bed", 700013973: "rise", 700013156: "wake", 700013786: "valid", 700013245: "score", 700013721: "snore",
     700013436: "hrMin", 700013502: "hrMax", 700013340: "spo2Min", 700013026: "spo2Max", 700013646: "breathMin", 700013492: "breathMax",
-    700013878: "hrv", 700013635: "wakes", 700013670: "turns", 700013580: "hrAvg", 700013468: "spo2Avg", 700013886: "breathAvg" };
+    700013878: "hrv", 700013635: "wakes", 700013670: "turns", 700013580: "hrAvg", 700013468: "spo2Avg", 700013886: "breathAvg",
+    700013254: "quality", 700013679: "deepPart", 700013713: "latency", 700013232: "efficiency", 700013759: "rdi", 700013824: "hrvDays", 700013355: "hrvHigh", 700013305: "hrvLow", 700013236: "breathDays", 700013225: "breathHigh", 700013839: "breathLow",
+    700013718: "spo2Days", 700013227: "spo2High", 700013633: "spo2Low", 700013810: "hrDays", 700013841: "hrHigh", 700013722: "hrLow", 700013821: "prepare", 700013925: "feeling", 700013697: "version" };
   function value(type, b) {
     if (type === 6 && b.length === 8) return view(b).getFloat64(0);
     if (![1, 2, 3, 4].includes(type) || !b.length || H.hex(b) === "bf800000" || b.every((x) => x === 255)) return undefined; // -1 = none
@@ -69,7 +71,7 @@
       if (version !== 1 || kind !== 2) continue;
       const s = {};
       for (const [t, a] of H.tlvDecode(sum)) if (t & 0x80) for (const [t2, b] of H.tlvDecode(a)) if (t2 & 0x80) {
-        const it = H.tlvDecode(b), name = SLEEP[num(it, 3)], x = name && H.tlvGet(it, 5) && value(num(it, 4), H.tlvGet(it, 5));
+        const it = H.tlvDecode(b), name = SLEEP[num(it, 3)] || "c" + num(it, 3), x = H.tlvGet(it, 5) && value(num(it, 4), H.tlvGet(it, 5));
         if (x !== undefined && x >= 0) s[name] = x;
       }
       if (!s.asleep) continue;
@@ -98,15 +100,15 @@
   // The "dictionary": rows of (start, end, changed) with numbered values.
   const DICT = { hrv: { id: 500044, value: 500044831 }, emotion: { id: 500031, value: 500031195 }, apnea: { id: 500002, value: 500002847 } };
   function parseDict(data, want) {
-    const items = H.tlvDecode(data), rows = []; let last = 0;
+    const items = H.tlvDecode(data), rows = [], more = []; let last = 0;
     for (const block of H.tlvAll(items, 0x83)) for (const row of H.tlvAll(H.tlvDecode(block), 0x84)) {
       const r = H.tlvDecode(row), t = num(r, 5); last = Math.max(last, t, num(r, 6) || 0, num(r, 0x0c) || 0);
       for (const g of H.tlvAll(r, 0x87)) for (const e of H.tlvAll(H.tlvDecode(g), 0x88)) {
         const it = H.tlvDecode(e), v = H.tlvGet(it, 0x0a);
-        if (num(it, 9) === want && v && (v.length === 8 || v.length === 4)) rows.push([t, v.length === 8 ? view(v).getFloat64(0) : view(v).getFloat32(0)]);
+        if (v && (v.length === 8 || v.length === 4)) { const x = v.length === 8 ? view(v).getFloat64(0) : view(v).getFloat32(0); if (num(it, 9) === want) rows.push([t, x]); else if (Number.isFinite(x)) more.push([t, "c" + num(it, 9), x]); }
       }
     }
-    return { id: num(items, 2), rows, last };
+    return { id: num(items, 2), rows, more, last };
   }
 
   // Asking. io: request(service, command, body, ms), put(service, command, body, plain), on(name, fn or null).
@@ -159,7 +161,7 @@
       take = (c, it) => { const r = isIt(c, it, n); if (r !== undefined) { clearTimeout(t); take = () => {}; ok(r); } };
       io.put(0x34, 1, H.tlvEncode([[1, B(cmd)], [2, H.u16(n)], [3, text(from_)], [4, text(THEIRS)], ...more])).catch((e) => { clearTimeout(t); ng(e); });
     });
-    const out = {};
+    const out = { more: [] };
     try {
       const code = await talk(1, "com.huawei.health", [], (c, it, n) => (c === 3 && num(it, 2) === n ? num(it, 8) || 0 : undefined));
       if (code !== 0xca) throw new Error("辞書の窓口が開かない（" + code + "）");
@@ -170,7 +172,7 @@
             const ask = H.concat(B(1), H.tlvEncode([[1, B(1)], [2, idBytes], [5, u64(since)], [6, u64(to)], [0x0d, B(1)]]));
             const r = await talk(2, OURS, [[5, text("UniteDeviceManagement")], [6, text("SystemApp")], [7, ask]],
               (c, it) => { const d = H.tlvGet(it, 7); if (c !== 2 || !d || d[0] !== 1) return undefined; const p = parseDict(d.slice(1), want); return p.id === id ? p : undefined; });
-            out[name].push(...r.rows);
+            out[name].push(...r.rows); out.more.push(...r.more);
             if (!r.last || r.last + 1000 <= since) break;
             since = r.last + 1000;
           }
@@ -181,10 +183,10 @@
   }
 
   // Keeping. Keyed by time, so reading the same hours twice changes nothing.
-  const blank = () => ({ minutes: {}, sleep: {}, stress: {}, hrv: {}, emotion: {}, apnea: {}, beats: {}, read: 0 });
+  const blank = () => ({ minutes: {}, sleep: {}, stress: {}, hrv: {}, emotion: {}, apnea: {}, more: {}, beats: {}, read: 0 });
   function load(store) { try { return { ...blank(), ...JSON.parse(store.getItem(KEY) || "{}") }; } catch (e) { return blank(); } }
   function save(store, r, now) {
-    for (const k of ["minutes", "sleep", "stress", "hrv", "emotion", "apnea", "beats"]) for (const t of Object.keys(r[k])) if (Number(t) < now - KEEP_DAYS * DAY) delete r[k][t];
+    for (const k of ["minutes", "sleep", "stress", "hrv", "emotion", "apnea", "more", "beats"]) for (const t of Object.keys(r[k])) if (Number(t) < now - KEEP_DAYS * DAY) delete r[k][t];
     r.read = now; store.setItem(KEY, JSON.stringify(r));
   }
   // Read everything. One kind failing does not stop the others. from: a day before the last reading, or two weeks.
@@ -200,9 +202,26 @@
     });
     await step("ストレス", async () => put("stress", parseStress(await readFile(io, "rrisqi_data.bin", 0x10, from, to))));
     const names = ["hrv", "emotion", "apnea"].filter((n) => able[n]);
-    if (names.length) await step("HRV・気分・呼吸の乱れ", async () => { const d = await readDict(io, names, from * 1000, now, log); return names.reduce((n, k) => n + put(k, d[k]), 0); });
+    if (names.length) await step("HRV・気分・呼吸の乱れ", async () => { const d = await readDict(io, names, from * 1000, now, log); for (const [t, c, x] of d.more) r.more[t] = { ...r.more[t], [c]: x }; return names.reduce((n, k) => n + put(k, d[k]), 0); });
     if (counts["1 分ごとの記録"] === undefined || counts["睡眠"] === undefined) { r.read = was; store.setItem(KEY, JSON.stringify(r)); }
     return counts;
+  }
+
+  // Everything the band gave, one row for each kind of value, whether we know its meaning or not.
+  // Not here: the stages of sleep (drawn elsewhere), "not measured" marks, and the raw parts of the stress file.
+  const SAID = { minutes: ["1 分ごと", { hr: "心拍", rest: "安静時の心拍", spo2: "SpO2", steps: "歩数", cal: "活動カロリー（cal）", dist: "距離（m）" }],
+    sleep: ["睡眠ごと", { asleep: "眠った時刻", wake: "目が覚めた時刻", bed: "床に入った時刻", rise: "床を出た時刻", score: "点数", valid: "有効の印", quality: "記録の質", deepPart: "深い眠り（deepPart）", prepare: "寝る準備をした時刻", feeling: "目覚めの気分（番号の意味は不明）", version: "記録の版", latency: "寝つくまでの時間", efficiency: "睡眠効率", rdi: "RDI（呼吸障害の指数）",
+      wakes: "目覚め", turns: "寝返り", snore: "いびき", hrMin: "心拍 最低", hrMax: "心拍 最高", hrAvg: "心拍 平均", spo2Min: "SpO2 最低", spo2Max: "SpO2 最高", spo2Avg: "SpO2 平均", breathMin: "呼吸数 最低", breathMax: "呼吸数 最高", breathAvg: "呼吸数 平均", hrv: "HRV",
+      hrLow: "心拍 普段の下", hrHigh: "心拍 普段の上", hrDays: "心拍 普段が決まるまでの日数", spo2Low: "SpO2 普段の下", spo2High: "SpO2 普段の上", spo2Days: "SpO2 普段が決まるまでの日数", breathLow: "呼吸数 普段の下", breathHigh: "呼吸数 普段の上", breathDays: "呼吸数 普段が決まるまでの日数", hrvLow: "HRV 普段の下", hrvHigh: "HRV 普段の上", hrvDays: "HRV 普段が決まるまでの日数" }],
+    hrv: ["ときどき", "HRV（RMSSD）"], stress: ["ときどき", "ストレス"], emotion: ["ときどき", "気分（番号の意味は不明）"], apnea: ["ときどき", "呼吸の乱れ（4 段階）"], more: ["ときどき", { c500031842: "気分の細かい値（覚醒）", c500031347: "気分の細かい値（快・不快）", c500031160: "気分の細かい値（元の状態）" }], beats: ["押したとき", "1 拍ごとの間隔（届いた数）"] };
+  function every(r) {
+    const rows = new Map(), add = (kind, key, label, t, v) => { const id = kind + "." + key, x = rows.get(id) || { id, when: SAID[kind][0], label: label || "意味の分からない値（" + key + "）", known: !!label, n: 0, min: Infinity, max: -Infinity, at: 0, last: null }; x.n++; x.min = Math.min(x.min, v); x.max = Math.max(x.max, v); if (t >= x.at) { x.at = t; x.last = v; } rows.set(id, x); };
+    for (const [kind, [, names]] of Object.entries(SAID)) for (const [t, v] of Object.entries(r[kind] || {})) {
+      if (kind === "beats") add(kind, kind, names, Number(t), v.length);
+      else if (typeof names === "string") add(kind, kind, names, Number(t), v);
+      else for (const [k, x] of Object.entries(v)) if (typeof x === "number" && !(kind === "sleep" && ["start", "end"].includes(k))) add(kind, k, names[k], Number(t), x);
+    }
+    return [...rows.values()].map((x) => ({ ...x, clock: ["sleep.asleep", "sleep.wake", "sleep.bed", "sleep.rise", "sleep.prepare"].includes(x.id) }));
   }
 
   // Shaping for live.html (the same form as tools/vital_bundle_build.py). Only measured values; what is missing is null or empty.
@@ -243,6 +262,6 @@
       week: days, timeline: { start: w0, end: now, stages: joined.flatMap((j) => j.parts.flatMap((n) => n.stages)).filter(([a]) => a >= w0), hr: group(of(w, "hr"), 300000), spo2: of(w, "spo2"), steps: group(of(w, "steps"), 3600000, "sum"), stress: within(stress, w0, now + 1), temp: [] } };
   }
 
-  root.BandRecords = { BEATS, readBeats, rhythm, parseMinute, parseMinutes, parseSleep, parseStress, parseDict, readMinutes, readFile, readDict, readAll, load, save, bundle, KEY };
+  root.BandRecords = { every, BEATS, readBeats, rhythm, parseMinute, parseMinutes, parseSleep, parseStress, parseDict, readMinutes, readFile, readDict, readAll, load, save, bundle, KEY };
   if (typeof module !== "undefined") module.exports = root.BandRecords;
 })(typeof globalThis !== "undefined" ? globalThis : this);

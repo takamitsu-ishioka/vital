@@ -62,3 +62,7 @@ console.log("ok: live = list, rules, order, check marks, dummy and real people")
   const v = R.bundle({ ...r, hrv: { [t]: 41, [t + 3600000]: 45, [n.end + 60000]: 50 }, apnea: { [n.end]: 2, [t]: 1 } }, NOW).night; assert.deepEqual(v.hrv_series.map((x) => x[1]), [41, 45]); assert.equal(v.apnea, 2);
   const f = (a) => JSON.stringify({ minutes: { [t]: { hr: 70 } }, sleep: {}, apnea: { [t]: a } }); assert.equal(K.readFile(f(3)).apnea[t], 3); assert.throws(() => K.readFile(f(9)));
   console.log("ok: HRV over the night, breathing level"); }
+
+{ // Everything goes through to the clinic, but only numbers under plain names.
+  const t = NOW - 60000, x = K.readFile(JSON.stringify({ minutes: { [t]: { hr: 70, u16: 5, "<b>": 1, v4: "x" } }, sleep: {}, emotion: { [t]: 2 }, more: { [t]: { c500031842: 0.5, "a b": 1 } } }));
+  assert.deepEqual(x.minutes[t], { hr: 70, u16: 5 }); assert.equal(x.emotion[t], 2); assert.deepEqual(x.more[t], { c500031842: 0.5 }); console.log("ok: nothing dropped, nothing dangerous"); }

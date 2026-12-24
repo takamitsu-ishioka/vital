@@ -11,6 +11,7 @@ This is a reference implementation. It has only the minimum; whatever more a use
 - Included: a way from the patient's phone to the clinic's PC ("Delivery" below). The server cannot read what passes  
 - Included: the heart rate of this moment, on the clinic's screen only while the patient chooses to show it (a second box with the same keys, overwritten every 2 seconds, never kept on the PC). Otherwise the clinic sees the records that have arrived  
 - Not included: login, monitoring, emergency alerts. Records arrive about once a day, to look back on at the next visit  
+- Every value read from the band goes through to the clinic's screen and the file, under its number if nobody knows what it means  
 - Where responsibility ends: vital provides the way to read the band's records, and the pages. How the band itself is operated, what it shows and how well it measures are its maker's  
 - There is no list of supported bands. What we know: it worked with one HUAWEI Band 11 on 2026-12-24. Whether to support another band is for the user (the clinic) to decide, and so is changing the program for it  
 - One page for each kind of user of the phone: band.html for the patient, band_dev.html for whoever changes this program (it shows the talk with the band, and sends nothing). They share only the talk itself, `web/link.js`  

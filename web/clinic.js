@@ -27,7 +27,9 @@
     // Only what was counted. The page never names a disease: that is for people to say.
     if (p.beats && p.beats.sure && p.beats.off >= RULE.off) r.push({ code: "beats", text: "脈の間隔が、1 分間に " + p.beats.off + " 回、大きくずれた" });
     if (r.length) return { level: r.some((x) => x.high) ? "high" : "mid", usual: u, reasons: r };
-    if (Object.values(u).some((v) => v == null)) return { level: "few", usual: u, reasons: [{ code: "few", text: "記録がまだ少なく、普段と比べられない" }] };
+    const short = Object.keys(u).filter((k) => u[k] == null); // the usual needs needDays days from before the last week: two weeks in all. Say so, and how far we are
+    if (short.length) { const n = Math.min(...short.map((k) => has(p.days, k).length)), what = short.length === 4 ? "" : short.map((k) => ({ rest: "安静時の心拍", spo2: "夜の SpO2", sleep: "睡眠", steps: "歩数" })[k]).join("・") + "の";
+      return { level: "few", usual: u, reasons: [{ code: "few", text: "この人の普段は、" + what + "記録が " + (7 + RULE.needDays) + " 日分たまると分かる（いま " + n + " 日分）" }] }; }
     return { level: "ok", usual: u, reasons: [] };
   }
   // A check mark holds only for the reasons it was given for: a new reason brings the patient back.

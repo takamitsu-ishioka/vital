@@ -9,6 +9,8 @@ assert.equal(codes(j((d, b) => { if (b < 2) d.spo2 = 89; })), "spo2"); assert.eq
 assert.equal(j((d, b) => { if (b < 3) d.sleep = 330; }).level, "mid"); assert.equal(j((d, b) => { if (b < 7) d.steps = 3000; }).level, "mid");
 assert.equal(j(() => {}, NOW - 25 * 3600000).level, "silent"); // silence is never "fine", whatever came before it
 assert.equal(j((d, b) => { if (b > 3) d.rest = d.spo2 = d.sleep = d.steps = null; }).level, "few");
+assert.equal(j((d, b) => { if (b > 3) d.rest = d.spo2 = d.sleep = d.steps = null; }).reasons[0].text, "この人の普段は、記録が 14 日分たまると分かる（いま 4 日分）"); // why, and how far
+assert.match(j((d, b) => { if (b > 3) d.sleep = null; }).reasons[0].text, /、睡眠の記録が 14 日分たまると分かる（いま 4 日分）/);
 const two = j((d, b) => { if (b < 3) { d.rest = 80; d.spo2 = 85; } }), one = j((d, b) => { if (b < 3) d.rest = 80; });
 assert.ok(K.checked(one, { mark: K.mark(one) })); assert.ok(!K.checked(two, { mark: K.mark(one) })); assert.ok(!K.checked(j(), { mark: "" })); // a new reason undoes the check mark
 const dummies = K.patients(NOW).map((p) => ({ ...p, judge: K.judge(p, NOW), done: false })), by = Object.fromEntries(dummies.map((p) => [p.id, p.judge.level]));

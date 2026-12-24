@@ -19,11 +19,13 @@ let p = open("");
 assert.match(p.html, /確認が要る患者さんは 6 人です/); assert.equal(count(p.html, "<tr data-id"), 10); assert.equal(count(p.html, 'class="dummy">見本'), 10); assert.equal(count(p.html, "live.html?band=DUMMY-"), 10);
 for (let i = 1; i <= 10; i++) assert.match(open("#DUMMY-" + String(i).padStart(2, "0")).html, /<h1>.+<\/h1> <span class="dummy">見本/);
 // A real person: on the same list, without the tag; a name is shown as text, never run as HTML, and never put in an address.
-const now = Date.now(), t = K.table({ getItem: () => null }, now); t[K.HERE] = { ...K.NOBODY, name: "<i>名</i>" }; t["DUMMY-01"].name = "改名";
-const box = { [R.KEY]: JSON.stringify(K.records(K.patients(now)[1], now)), [K.KEY]: JSON.stringify(t) };
+const now = Date.now(), t = K.table({ getItem: () => null }, now); t["BAND-07"] = { ...K.NOBODY, name: "<i>名</i>" }; t["DUMMY-01"].name = "改名";
+const box = { [K.KEY]: JSON.stringify(t) };
 p = open("", box); assert.equal(count(p.html, "<tr data-id"), 11); assert.equal(count(p.html, 'class="dummy">見本'), 10); // renaming does not take a dummy's tag away
-assert.match(p.html, /<a href="live\.html" target="vital-THIS-PHONE">&lt;i&gt;名&lt;\/i&gt;<\/a>/); assert.ok(!p.html.includes("<i>名")); assert.match(p.html, /href="live\.html\?band=DUMMY-01" target="vital-DUMMY-01">改名/);
-assert.ok(!/<h1>[^\n]*dummy/.test(open("#" + K.HERE, box).html));
+assert.match(p.html, /<a href="clinic\.html#BAND-07" target="vital-BAND-07">&lt;i&gt;名&lt;\/i&gt;<\/a>/); assert.ok(!p.html.includes("<i>名")); assert.match(p.html, /href="live\.html\?band=DUMMY-01" target="vital-DUMMY-01">改名/);
+assert.ok(!/<h1>[^\n]*dummy/.test(open("#BAND-07", box).html));
+// The list is the table. A band that this browser has read by itself adds nobody, and every row can be deleted.
+p = open("", { ...box, [R.KEY]: JSON.stringify(K.records(K.patients(now)[1], now)) }); assert.equal(count(p.html, "<tr data-id"), 11); assert.equal(count(p.html, "data-del="), 11); assert.ok(!/data-del="[^"]+" *disabled/.test(p.html));
 // Create, update, delete on the list, with the buttons themselves.
 (async () => {
   const tick = () => new Promise((r) => setTimeout(r, 60)), press = { preventDefault() {}, target: { form: { reportValidity: () => true } } };

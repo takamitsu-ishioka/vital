@@ -109,9 +109,8 @@
       make("DUMMY-10", "架空 十和", 54, "高血圧・糖尿病", 15, [67, 96, 370, 6400]),
     ];
   }
-  const HERE = "THIS-PHONE";
-  // The real band that this browser has read (records.js), in the same form. null: none.
-  function real(r, now, bundle, id = HERE) {
+  // A real person's records (records.js), in the same form. null: none.
+  function real(r, now, bundle, id) {
     const times = [...Object.keys(r.minutes), ...Object.values(r.sleep).map((n) => n.end)].map(Number); if (!times.length) return null;
     const cut = (o, a, b) => Object.fromEntries(Object.entries(o).filter(([t]) => t >= a && t < b));
     const days = Array.from({ length: DAYS }, (_, i) => {
@@ -120,7 +119,7 @@
       return { t: +morning, rest: any ? b.day.resting_hr : null, spo2: n ? n.spo2[0] : null, sleep: n ? n.sleep_minutes : null, steps: any ? b.day.steps_total : null };
     });
     const b = bundle(r, now);
-    return { id, file: id !== HERE, dummy: false, beats: b && b.day.beats, days, last: Math.max(...times) };
+    return { id, file: true, dummy: false, beats: b && b.day.beats, days, last: Math.max(...times) };
   }
   // The heart rate at a moment (null: nothing comes).
   function heart(p, t) {
@@ -162,6 +161,6 @@
     }
     return r;
   }
-  root.Clinic = { FILES, files, readFile, nextId, KEY, HERE, NOBODY, dummies, table, join, toTsv, fromTsv, ymd, real, heart, records, RULE, DAYS, judge, usual, mark, checked, order, patients, hm };
+  root.Clinic = { FILES, files, readFile, nextId, KEY, NOBODY, dummies, table, join, toTsv, fromTsv, ymd, real, heart, records, RULE, DAYS, judge, usual, mark, checked, order, patients, hm };
   if (typeof module !== "undefined") module.exports = root.Clinic;
 })(typeof globalThis !== "undefined" ? globalThis : this);

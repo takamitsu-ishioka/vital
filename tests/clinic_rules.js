@@ -30,7 +30,7 @@ for (const h of Array.from({ length: 96 }, (_, i) => i / 4)) { // every quarter 
 }
 // A real person goes through the same list: give the records of a dummy as if they were read from a band.
 {
-  const now = new Date(2026, 11, 24, 12).getTime(), p = K.patients(now)[1], me = K.real(K.records(p, now), now, R.bundle);
+  const now = new Date(2026, 11, 24, 12).getTime(), p = K.patients(now)[1], me = K.real(K.records(p, now), now, R.bundle, "BAND-01");
   assert.equal(me.dummy, false); assert.equal(me.days.length, 30); assert.equal(K.heart(me, now), null); assert.equal(me.days[0].rest, null);
   assert.deepEqual(me.days.slice(-5), p.days.slice(-5)); assert.equal(K.judge(me, now).level, "high");
   assert.equal(K.real({ minutes: {}, sleep: {} }, now, R.bundle), null);

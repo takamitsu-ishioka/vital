@@ -55,7 +55,7 @@ dialog{width:min(520px,94vw);padding:20px 24px;border:1px solid var(--line);bord
 <input id="file" type="file" hidden>
 <script src="huawei.js?v=15"></script>
 <script src="records.js?v=24"></script>
-<script src="clinic.js?v=17"></script>
+<script src="clinic.js?v=18"></script>
 <script src="box.js?v=5"></script>
 <script src="inbox.js?v=7"></script>
 <script src="qr.js?v=2"></script>
@@ -64,9 +64,9 @@ dialog{width:min(520px,94vw);padding:20px 24px;border:1px solid var(--line);bord
 const K = Clinic, KEY = "clinic.notes", main = document.getElementById("main");
 let all = [], now = Date.now();
 const showing = {};
-const when = (t) => md(t) + " " + hm(t), real = (id) => id !== K.HERE && !/^DUMMY-/.test(id);
-function gather() { // bands (values, no names) + this browser's table (who wears which). Only the bands in the table are listed.
-  now = Date.now(); const t = K.table(localStorage, now), here = K.real(BandRecords.load(localStorage), now, BandRecords.bundle);
+const when = (t) => md(t) + " " + hm(t), real = (id) => !/^DUMMY-/.test(id);
+function gather() { // bands (values, no names) + this browser's table (who wears which). The list is the table: nothing else adds a row.
+  now = Date.now(); const t = K.table(localStorage, now);
   const blank = K.dummies(now)[0].days.map((d) => ({ t: d.t, rest: null, spo2: null, sleep: null, steps: null }));
   const one = (id) => {
     const g = t[id].key ? got[id] || { state: "wait" } : null, m = mem[id] || { r: null, meta: {} }, p = m.r && K.real(m.r, now, BandRecords.bundle, id), b = p || { id, dummy: false, last: 0, days: blank };
@@ -81,7 +81,7 @@ function gather() { // bands (values, no names) + this browser's table (who wear
     else if (g.state === "ok" && !p) say("つながった。記録はこれから届く", "few");
     return b;
   };
-  all = K.join([...(here ? [here] : []), ...Object.keys(t).filter(real).map(one), ...K.dummies(now).filter((b) => t[b.id])], t);
+  all = K.join([...Object.keys(t).filter(real).map(one), ...K.dummies(now).filter((b) => t[b.id])], t);
 }
 // got: how the last look into each box went. mem: what this PC has kept of each person (the last weeks).
 const got = {}, mem = {};
@@ -125,7 +125,7 @@ const keep = (id, part) => { const n = notes(); n[id] = { ...n[id], ...part }; l
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const md = (t) => new Date(t).getMonth() + 1 + "/" + new Date(t).getDate(), hm = (t) => new Date(t).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" });
 const NAME = { high: "先に見る", silent: "届かない", mid: "気になる", few: "記録不足", ok: "普段どおり", stopped: "患者がやめた", unreg: "未登録", wait: "確認中" };
-const today = new Date(now).toDateString(), link = (p) => (!p.last ? "clinic.html#" + p.id : p.id === K.HERE ? "live.html" : "live.html?band=" + p.id), tab = (p) => "vital-" + p.id, tag = (p) => (p.dummy ? ' <span class="dummy">見本</span>' : ""), about = (p) => [p.age == null ? "" : p.age + " 歳", esc(p.why)].filter(Boolean).join("・"), visit = (p) => (p.visit == null ? "—" : isToday(p) ? "今日" : md(p.visit)), isToday = (p) => new Date(p.visit).toDateString() === today;
+const today = new Date(now).toDateString(), link = (p) => (!p.last ? "clinic.html#" + p.id : "live.html?band=" + p.id), tab = (p) => "vital-" + p.id, tag = (p) => (p.dummy ? ' <span class="dummy">見本</span>' : ""), about = (p) => [p.age == null ? "" : p.age + " 歳", esc(p.why)].filter(Boolean).join("・"), visit = (p) => (p.visit == null ? "—" : isToday(p) ? "今日" : md(p.visit)), isToday = (p) => new Date(p.visit).toDateString() === today;
 const ago = (t) => { const m = Math.round((now - t) / 60000); return m < 60 ? m + " 分前" : m < 1440 ? Math.floor(m / 60) + " 時間前" : Math.floor(m / 1440) + " 日前"; };
 const LANES = [
   { k: "rest", name: "安静時の心拍", unit: "回/分", show: (v) => v, pad: 6 }, { k: "spo2", name: "夜の SpO2 最低", unit: "%", show: (v) => v, pad: 2, floor: K.RULE.spo2 },
@@ -156,7 +156,7 @@ function list(said = "") {
       <td><a href="${link(p)}" target="${tab(p)}">${esc(p.name)}</a>${tag(p)}<small>${about(p)}</small></td>
       <td>${p.judge.reasons.map((x) => x.text).join("<br>")}${p.note.memo ? `<small>メモ: ${esc(p.note.memo)}</small>` : ""}</td>
       <td class="hide">${spark(p)}</td><td class="n ${isToday(p) ? "today" : ""}">${visit(p)}</td><td class="n">${p.live ? `<span class="bpm" data-bpm="${p.id}"></span><small>今、見せています</small>` : p.cut ? `<small class="cut">途切れています。患者さんのスマホで、ページを前に出すと戻ります</small>` : `<small>${p.last ? ago(p.last) : "—"}</small>`}</td>
-      <td class="n act"><button data-see="${p.id}">見る</button> <button data-edit="${p.id}">編集</button> <button data-del="${p.id}" ${p.id === K.HERE ? 'disabled title="このブラウザーで読んでいるバンドは消せません"' : ""}>削除</button></td></tr>`).join("")}</tbody></table>
+      <td class="n act"><button data-see="${p.id}">見る</button> <button data-edit="${p.id}">編集</button> <button data-del="${p.id}">削除</button></td></tr>`).join("")}</tbody></table>
     ${shown.length ? "" : '<div class="empty">当てはまる患者さんはいません</div>'}
     <p class="foot">その人の普段（1 週間より前の中央値）と比べています。先に見る: 安静時の心拍が普段より ${K.RULE.rest} 以上高い日が 3 日続く、または夜の SpO2 が ${K.RULE.spo2}% 未満の晩が 3 晩に 2 回以上。気になる: 睡眠が普段より ${K.RULE.sleepLess} 分以上短い、または歩数が普段の半分以下。<br>数字は仮の目安で、診断ではありません。医療機器ではありません。記録は 1 日に 1 回ほど届くもので、急変を知らせるものではありません。<br>名前・確認済みの印・メモは、このブラウザーの中だけにあります。サーバーには送りません。サーバーにある記録は暗号で、開けるのは、この対応表の中の秘密鍵だけです。届いた記録は、この PC の中に残ります。画面のロックと PC の暗号化をしてください。サーバーは秘密鍵も公開鍵も知りません。書き出したファイルには名前と秘密鍵が入ります。</p>
     <div class="bar"><button id="out">対応表を書き出す</button><button id="in">対応表を読み込む</button>${gone().length ? `<button id="dummies">見本を戻す（${gone().length}）</button>` : ""}</div>`;

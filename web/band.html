@@ -13,7 +13,8 @@ button{font:inherit;padding:8px 14px;border-radius:8px;border:1px solid #3d5247;
 button:disabled{opacity:.4}
 #go:disabled,#now.busy~#want,.asking #go,.asking #want,.asking #now,.asking #clinic,#now.done~#go:not(.more){display:none!important}details{margin:28px 0;color:#a9b8af}summary{cursor:pointer;padding:6px 0}#go,#again,#beat,#want,#next,#unshow{width:100%;font-size:20px;padding:14px 22px;background:#1f7a52;font-weight:700}
 #now{margin:0 0 14px;padding:12px 16px;border-radius:12px;border:2px solid #3d5247;background:#16201b}#now b,#now span,#now small{display:block}#nowWho,#nowSec{font-size:14px;color:#a9b8af}#nowText{font-size:20px;font-weight:700}#nowNext{font-size:15px;color:#c9d6ce}
-#now.busy{border-color:#5aa9ff}#now.busy #nowWho::before{content:"";display:inline-block;width:14px;height:14px;margin-right:8px;vertical-align:-2px;border:3px solid #5aa9ff;border-right-color:transparent;border-radius:50%;animation:turn 1s linear infinite}@keyframes turn{to{transform:rotate(1turn)}}
+#now.busy{border-color:#5aa9ff}#now.busy #nowWho::before{content:"";display:inline-block;width:22px;height:22px;margin-right:10px;vertical-align:-6px;border:4px solid #5aa9ff;border-right-color:transparent;border-radius:50%;animation:turn 1s linear infinite}@keyframes turn{to{transform:rotate(1turn)}}
+#nowRun{height:12px;margin:12px 0 4px;border-radius:6px;overflow:hidden;background:#24332c}#nowRun[hidden]{display:none}#nowRun i{display:block;width:35%;height:100%;border-radius:6px;background:#5aa9ff;animation:run 1.2s ease-in-out infinite alternate}@keyframes run{from{transform:translateX(0)}to{transform:translateX(186%)}}
 #now.you{border-color:#ffd28a}#now.you #nowWho{color:#ffd28a}#now.show{border-color:#ff8a80}#now.show #nowText{font-size:44px;line-height:1.2}#now.done{border-color:#8fd6a8}#now.done #nowWho{color:#8fd6a8}#now.bad{border-color:#ff8a80}#now.bad #nowWho{color:#ff8a80}
 section{margin:0 0 14px;padding:12px 16px;border:1px solid #3d5247;border-radius:12px;background:#16201b}section[hidden]{display:none}h2{font-size:18px;margin:0 0 6px}section b{color:#ffd28a}button.main{background:#1f7a52;font-weight:700}
 .ok{color:#8fd6a8}.bad{color:#ff8a80}
@@ -22,7 +23,7 @@ section{margin:0 0 14px;padding:12px 16px;border:1px solid #3d5247;border-radius
 <body>
 <main>
 <h1>バンドの記録を病院に送る</h1>
-<div id="now" class="you"><b><span id="nowWho" style="display:inline"></span> <span id="nowSec" style="display:inline;font-weight:400" aria-hidden="true"></span></b><span role="status"><span id="nowText"></span><small id="nowNext"></small></span></div>
+<div id="now" class="you"><b><span id="nowWho" style="display:inline"></span> <span id="nowSec" style="display:inline;font-weight:400" aria-hidden="true"></span></b><span role="status"><span id="nowText"></span><small id="nowNext"></small></span><div id="nowRun" aria-hidden="true" hidden><i></i></div></div>
 <button id="go" hidden>バンドにつなぐ</button><button id="again" class="main" hidden>もう一度送る</button><button id="beat" class="main" hidden>脈のリズムを測る（1 分）</button><button id="next" class="main" hidden>できた（次へ）</button><button id="stop" hidden>やめる</button><button id="want" class="main" hidden>今の心拍を見せる</button><button id="unshow" class="main" hidden>見せるのをやめる</button>
 <section id="ask" hidden><h2>病院に記録を送りますか？</h2>
 <p>送るもの: このバンドで、これから測る心拍・SpO2・歩数・距離・カロリー・睡眠・ストレス・気分・HRV・眠っている間の呼吸の乱れ。そのほか、バンドが記録したもの全部（意味の分からない値も含みます）。押したときだけ測る、脈のリズム。<br>送らないもの: 名前、これより前の記録。<br>暗号にして送るので、読めるのは QR コードを出した病院だけです。いつでもやめられます。やめると、その先は送りません。それまでに送った分は病院に残ります。</p>
@@ -45,9 +46,10 @@ function log(text) { try { localStorage.setItem("band.log", (kept += new Date().
 // busy: the phone works, wait (the seconds move, so it is not stuck) | you: press or do something | done | bad
 const WHO = { busy: "スマホが作業中。待ってください", you: "あなたの番です", show: "今、病院に見せています", done: "終わりました", bad: "うまくいきませんでした" };
 let told = { kind: "", at: 0 }, awake = null;
-function tell(kind, text, next = "", step = 0) {
+// trying: it is the person's turn, and the phone keeps trying the band all the while. The bar moves only while the phone really works.
+function tell(kind, text, next = "", step = 0, trying = false) {
   if (told.text !== text || told.kind !== kind) told = { kind, text, at: Date.now() };
-  const e = (i) => document.getElementById(i); e("now").className = kind; e("nowWho").textContent = WHO[kind] + (step ? "（" + step + "/5）" : ""); e("nowText").textContent = text; e("nowNext").textContent = next; seconds();
+  const e = (i) => document.getElementById(i); e("now").className = kind; e("nowWho").textContent = WHO[kind] + (step ? "（" + step + "/5）" : ""); e("nowText").textContent = text; e("nowNext").textContent = next; e("nowRun").hidden = !(kind === "busy" || trying); seconds();
   const work = kind === "busy" || kind === "show" || step > 0; // keep the screen on while something is going on
   if (work && !awake && navigator.wakeLock) { awake = navigator.wakeLock.request("screen").catch(() => null); } else if (!work && awake) { awake.then((l) => l && l.release()); awake = null; }
 }
@@ -95,7 +97,7 @@ async function work() {
 const TO_SHARE = ["バンドを時計の画面にして、横のボタンを押してください", "バンドで、歯車の印（設定）をタップしてください", "バンドの画面を下へ送り、「心拍数データの送信」をタップしてください", "バンドで、下の青い ✓ をタップしてください"];
 const TO_CLOCK = ["バンドの横のボタンを押してください", "バンドで、青い ✓ をタップしてください", "もう一度、バンドの横のボタンを押して、時計の画面にしてください"];
 function guide(way, why) {
-  let at = 0, found = ""; const show = (note = found) => { found = note; el("next").hidden = at === way.length - 1; tell("you", way[at], why + (note ? "。" + note : "")); };
+  let at = 0, found = ""; const show = (note = found) => { found = note; el("next").hidden = at === way.length - 1; tell("you", way[at], why + (note ? "。" + note : ""), 0, true); };
   el("next").onclick = () => { at++; show(); }; return { show };
 }
 // The band does not talk to us while it shares the heart rate. Then we say how to end that, wait, and go on by ourselves.
@@ -127,8 +129,8 @@ async function want() {
   const note = (text, why) => {
     if (!way && why === "clock") way = guide(TO_SHARE, "送信が始まると、自動で病院に見せ始めます");
     if (way) way.show(text);
-    else if (why === "screen") tell("you", "バンドを腕に着けて、心拍の数字が出るのを待ってください", "数字が出ると、自動で病院に見せ始めます。" + text);
-    else tell("you", "バンドの画面を点けて、スマホに近づけてください", "つながると、自動で続けます。" + text);
+    else if (why === "screen") tell("you", "バンドを腕に着けて、心拍の数字が出るのを待ってください", "数字が出ると、自動で病院に見せ始めます。" + text, 0, true);
+    else tell("you", "バンドの画面を点けて、スマホに近づけてください", "つながると、自動で続けます。" + text, 0, true);
   };
   try {
     s = await BandLink.live({ log, stop, note }); el("stop").hidden = el("next").hidden = true;

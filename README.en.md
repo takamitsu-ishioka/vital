@@ -8,7 +8,7 @@
 >
 > - Change it freely (within AGPL-3.0).  
 > - Bugs in the reference implementation, and ideas for improving it, are welcome as [issues](https://github.com/takamitsu-ishioka/vital/issues). There is no guarantee that they will be acted on.  
-> - 9,800 yen, if it has proved useful to you. Payments are accepted from 2027-04-01.  
+> - Free. If you feel like it, a donation is welcome (we are not taking donations yet).  
 
 **Not sure you could make or improve it yourself? That is fine.** Tell me what you would like it to do, and I, the author, will help. Estimates are free. → [Services and contact](https://jibundev.starship.jp/services.en.html)  
 
